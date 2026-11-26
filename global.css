@@ -1,0 +1,306 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: #08080c;
+  color: #f2f2f2;
+  font-family: "Courier New", Courier, monospace;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.view {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ==================== TV DISPLAY MODE ==================== */
+#tv-view {
+  position: relative;
+  background: #000;
+}
+
+#hud-bar {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 10;
+  pointer-events: none;
+  font-size: 14px;
+}
+
+.badge {
+  padding: 6px 12px;
+  border-radius: 4px;
+  background: rgba(20, 20, 28, 0.88);
+  border: 2px solid #555;
+  letter-spacing: 1px;
+}
+
+.badge.online {
+  border-color: #2ecc71;
+  color: #2ecc71;
+}
+
+.badge.offline {
+  border-color: #e74c3c;
+  color: #ff7675;
+}
+
+#hint-text {
+  background: rgba(0, 0, 0, 0.65);
+  padding: 5px 10px;
+  border-radius: 4px;
+  color: #bbb;
+  font-size: 12px;
+}
+
+#game-canvas {
+  height: 100vh;
+  width: auto;
+  max-width: 100vw;
+  aspect-ratio: 256 / 240;
+  background: #000;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* ==================== PHONE CONTROLLER MODE ==================== */
+#pad-view {
+  background: #d8d8d8;
+  color: #1c1c1c;
+  justify-content: space-between;
+  padding: 10px 16px 18px;
+}
+
+#pad-header {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #222;
+  color: #fff;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border-bottom: 3px solid #b71c1c;
+}
+
+.connect-box {
+  display: flex;
+  gap: 8px;
+}
+
+#code-input {
+  width: 96px;
+  padding: 6px 8px;
+  font-size: 16px;
+  font-weight: bold;
+  font-family: inherit;
+  text-align: center;
+  letter-spacing: 2px;
+  border: 2px solid #666;
+  border-radius: 4px;
+  background: #111;
+  color: #2ecc71;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#connect-btn {
+  padding: 6px 12px;
+  font-size: 14px;
+  font-weight: bold;
+  font-family: inherit;
+  background: #d32f2f;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+#connect-btn:active {
+  background: #9a0007;
+}
+
+#pad-status {
+  font-size: 12px;
+  font-weight: bold;
+  color: #ff7675;
+}
+
+#pad-status.connected {
+  color: #2ecc71;
+}
+
+#nes-pad {
+  width: 100%;
+  flex: 1;
+  margin-top: 10px;
+  background: #2a2a2e;
+  border: 4px solid #141416;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 22px;
+  box-shadow: inset 0 0 0 3px #444;
+}
+
+/* 8-Way D-Pad */
+#dpad-zone {
+  width: 168px;
+  height: 168px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.dpad-cross {
+  position: relative;
+  width: 144px;
+  height: 144px;
+}
+
+.dpad-arm, .dpad-center {
+  position: absolute;
+  background: #141416;
+  border: 2px solid #000;
+}
+
+.dpad-center {
+  width: 48px;
+  height: 48px;
+  top: 48px;
+  left: 48px;
+  border: none;
+  z-index: 2;
+}
+
+.dpad-up {
+  width: 48px;
+  height: 52px;
+  top: 0;
+  left: 48px;
+  border-radius: 6px 6px 0 0;
+}
+
+.dpad-down {
+  width: 48px;
+  height: 52px;
+  bottom: 0;
+  left: 48px;
+  border-radius: 0 0 6px 6px;
+}
+
+.dpad-left {
+  width: 52px;
+  height: 48px;
+  top: 48px;
+  left: 0;
+  border-radius: 6px 0 0 6px;
+}
+
+.dpad-right {
+  width: 52px;
+  height: 48px;
+  top: 48px;
+  right: 0;
+  border-radius: 0 6px 6px 0;
+}
+
+.dpad-arm.active {
+  background: #d32f2f;
+  box-shadow: 0 0 10px rgba(211, 47, 47, 0.8);
+}
+
+/* Select / Start */
+#meta-zone {
+  display: flex;
+  gap: 14px;
+  align-self: flex-end;
+  margin-bottom: 16px;
+  background: #3a3a40;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 2px solid #1d1d20;
+}
+
+.meta-btn {
+  width: 64px;
+  height: 26px;
+  background: #18181b;
+  color: #ccc;
+  border: 2px solid #000;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.meta-btn.active, .meta-btn:active {
+  background: #d32f2f;
+  color: #fff;
+}
+
+/* B & A Buttons */
+#action-zone {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+}
+
+.btn-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: #d8d8d8;
+  padding: 8px;
+  border-radius: 10px;
+  color: #b71c1c;
+  font-weight: bold;
+  font-size: 12px;
+}
+
+.action-btn {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: #c62828;
+  border: 4px solid #7f0000;
+  color: #fff;
+  font-family: inherit;
+  font-size: 24px;
+  font-weight: bold;
+  box-shadow: 0 4px 0 #4a0000;
+}
+
+.action-btn.active {
+  background: #ff5252;
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #4a0000;
+  }
+  
