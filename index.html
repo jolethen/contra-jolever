@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CONTRA - Birthday Edition</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <!-- TV DISPLAY MODE -->
+  <div id="tv-view" class="view">
+    <div id="hud-bar">
+      <span id="conn-badge" class="badge offline">TV CODE: <strong id="room-code">----</strong></span>
+      <span id="hint-text">Open <strong>?pad=1</strong> on phone to connect | Keyboard: Arrows + Z(Jump) + X(Shoot) + Enter</span>
+    </div>
+    <canvas id="game-canvas" width="256" height="240"></canvas>
+  </div>
+
+  <!-- PHONE CONTROLLER MODE -->
+  <div id="pad-view" class="view hidden">
+    <div id="pad-header">
+      <div class="connect-box">
+        <input id="code-input" type="tel" maxlength="4" placeholder="TV CODE" autocomplete="off" />
+        <button id="connect-btn" type="button">CONNECT</button>
+      </div>
+      <span id="pad-status">NOT CONNECTED</span>
+    </div>
+
+    <div id="nes-pad">
+      <!-- 8-Way D-Pad -->
+      <div id="dpad-zone" aria-label="Directional Pad">
+        <div class="dpad-cross">
+          <div class="dpad-arm dpad-up" data-dir="up"></div>
+          <div class="dpad-arm dpad-down" data-dir="down"></div>
+          <div class="dpad-arm dpad-left" data-dir="left"></div>
+          <div class="dpad-arm dpad-right" data-dir="right"></div>
+          <div class="dpad-center"></div>
+        </div>
+      </div>
+
+      <!-- Select / Start -->
+      <div id="meta-zone">
+        <button class="meta-btn" data-btn="select" type="button">SELECT</button>
+        <button class="meta-btn" data-btn="start" type="button">START</button>
+      </div>
+
+      <!-- B (Shoot) & A (Jump) -->
+      <div id="action-zone">
+        <div class="btn-wrap">
+          <button class="action-btn" data-btn="b" type="button">B</button>
+          <span>SHOOT</span>
+        </div>
+        <div class="btn-wrap">
+          <button class="action-btn" data-btn="a" type="button">A</button>
+          <span>JUMP</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/game.js"></script>
+</body>
+</html>
+  
