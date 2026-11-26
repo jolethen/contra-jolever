@@ -1,0 +1,141 @@
+export function resolveAim(input, facing, prone, inAir) {
+  if (prone) {
+    return facing >= 0 ? "RIGHT" : "LEFT";
+  }
+
+  const u = input.up;
+  const d = input.down;
+  const l = input.left;
+  const r = input.right;
+
+  if (u && r) return "UP_RIGHT";
+  if (u && l) return "UP_LEFT";
+  if (d && r && inAir) return "DOWN_RIGHT";
+  if (d && l && inAir) return "DOWN_LEFT";
+  if (u) return "UP";
+  if (d && inAir) return "DOWN";
+  if (r) return "RIGHT";
+  if (l) return "LEFT";
+  return facing >= 0 ? "RIGHT" : "LEFT";
+}
+
+export function aimVector(aimDir) {
+  switch (aimDir) {
+    case "UP": return { x: 0, y: -1 };
+    case "UP_RIGHT": return { x: 0.7071, y: -0.7071 };
+    case "UP_LEFT": return { x: -0.7071, y: -0.7071 };
+    case "DOWN": return { x: 0, y: 1 };
+    case "DOWN_RIGHT": return { x: 0.7071, y: 0.7071 };
+    case "DOWN_LEFT": return { x: -0.7071, y: 0.7071 };
+    case "LEFT": return { x: -1, y: 0 };
+    case "RIGHT":
+    default: return { x: 1, y: 0 };
+  }
+}
+
+export function stepPlayerPhysics(player, input, dt, level, audio) {
+  if (player.dead) return;
+
+  if (player.invulnTimer > 0) {
+    player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+  }
+  if (player.fireCooldown > 0) {
+    player.fireCooldown = Math.max(0, player.fireCooldown - dt);
+  }
+
+  const moveSpeed = 96; // px/sec at 256x240 scale
+  const gravity = 460;
+  const jumpVel = -195;
+
+  const pressingLeft = input.left;
+  const pressingRight = input.right;
+  const pressingDown = input.down;
+  const jumpJustPressed = input.a && !player.prevA;
+  const dropThrough = pressingDown && jumpJustPressed && !player.inAir;
+
+  if (!player.inAir && pressingDown && !pressingLeft && !pressingRight) {
+    player.prone = true;
+    player.vx = 0;
+    player.moving = false;
+  } else {
+    player.prone = false;
+    if (pressingLeft && !pressingRight) {
+      player.vx = -moveSpeed;
+      player.facing = -1;
+      player.moving = true;
+    } else if (pressingRight && !pressingLeft) {
+      player.vx = moveSpeed;
+      player.facing = 1;
+      player.moving = true;
+    } else {
+      player.vx = 0;
+      player.moving = false;
+    }
+  }
+
+  // Hitbox adjusts when prone
+  player.h = player.prone ? 8 : 20;
+
+  if (dropThrough) {
+    player.dropTimer = 0.22;
+    player.inAir = true;
+    player.y += 2;
+  } else if (jumpJustPressed && !player.inAir && !player.prone) {
+    player.vy = jumpVel;
+    player.inAir = true;
+    audio.jump();
+  }
+
+  if (player.dropTimer > 0) {
+    player.dropTimer = Math.max(0, player.dropTimer - dt);
+  }
+
+  // Horizontal movement & camera clamp
+  const prevX = player.x;
+  player.x += player.vx * dt;
+  const minX = Math.max(0, level.camX);
+  const maxX = Math.min(level.width - player.w, level.camX + 256 - player.w);
+  if (player.x < minX) player.x = minX;
+  if (player.x > maxX) player.x = maxX;
+  if (player.x === prevX && player.moving) {
+    player.moving = false;
+  }
+
+  // Vertical movement & platform landing
+  const prevBottom = player.y + player.h;
+  player.vy += gravity * dt;
+  player.y += player.vy * dt;
+  const nextBottom = player.y + player.h;
+
+  let landed = false;
+  if (player.vy >= 0 && player.dropTimer <= 0) {
+    for (const plat of level.platforms) {
+      const withinX = player.x + player.w > plat.x + 2 && player.x < plat.x + plat.w - 2;
+      if (withinX && prevBottom <= plat.y + 4 && nextBottom >= plat.y) {
+        player.y = plat.y - player.h;
+        player.vy = 0;
+        landed = true;
+        break;
+      }
+    }
+  }
+
+  player.inAir = !landed;
+  player.animTimer += dt;
+  player.aimDir = resolveAim(input, player.facing, player.prone, player.inAir);
+
+  // Falling into water pit kills immediately
+  if (player.y > level.waterY) {
+    killPlayer(player, audio);
+  }
+}
+
+export function killPlayer(player, audio) {
+  if (player.dead || player.invulnTimer > 0) return;
+  player.dead = true;
+  player.deathTimer = 1.1;
+  player.weapon = "RIFLE";
+  player.rapid = false;
+  audio.playerDeath();
+                     }
+    
