@@ -13,6 +13,8 @@ html, body {
   background: #08080c;
   color: #f2f2f2;
   font-family: "Courier New", Courier, monospace;
+  font-smooth: never;
+  -webkit-font-smoothing: none;
   overflow: hidden;
   touch-action: none;
 }
@@ -47,12 +49,13 @@ html, body {
   z-index: 10;
   pointer-events: none;
   font-size: 14px;
+  font-weight: bold;
 }
 
 .badge {
   padding: 6px 12px;
   border-radius: 4px;
-  background: rgba(20, 20, 28, 0.88);
+  background: rgba(20, 20, 28, 0.92);
   border: 2px solid #555;
   letter-spacing: 1px;
 }
@@ -68,10 +71,10 @@ html, body {
 }
 
 #hint-text {
-  background: rgba(0, 0, 0, 0.65);
+  background: rgba(0, 0, 0, 0.75);
   padding: 5px 10px;
   border-radius: 4px;
-  color: #bbb;
+  color: #d0d0d0;
   font-size: 12px;
 }
 
@@ -302,5 +305,4 @@ html, body {
   background: #ff5252;
   transform: translateY(3px);
   box-shadow: 0 1px 0 #4a0000;
-  }
-  
+}
