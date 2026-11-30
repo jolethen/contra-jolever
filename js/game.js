@@ -49,6 +49,14 @@ function initTVMode() {
   let konamiBonus = false;
   let konamiIndex = 0;
   let prevButtons = {};
+  let prevKonami = {
+    u: false,
+    d: false,
+    l: false,
+    r: false,
+    a: false,
+    b: false
+  };
   let elapsed = 0;
   let level = createLevel1();
   let bullets = [];
@@ -123,21 +131,31 @@ function initTVMode() {
 
   function mergeInput() {
     return {
-      up: padInput.up || kb.state.up,
-      down: padInput.down || kb.state.down,
-      left: padInput.left || kb.state.left,
-      right: padInput.right || kb.state.right,
-      a: padInput.a || kb.state.a,
-      b: padInput.b || kb.state.b,
-      start: padInput.start || kb.state.start,
-      select: padInput.select || kb.state.select
+      up: Boolean(padInput.up) || Boolean(kb.state.up),
+      down: Boolean(padInput.down) || Boolean(kb.state.down),
+      left: Boolean(padInput.left) || Boolean(kb.state.left),
+      right: Boolean(padInput.right) || Boolean(kb.state.right),
+      a: Boolean(padInput.a) || Boolean(kb.state.a),
+      b: Boolean(padInput.b) || Boolean(kb.state.b),
+      start: Boolean(padInput.start) || Boolean(kb.state.start),
+      select: Boolean(padInput.select) || Boolean(kb.state.select)
     };
   }
 
   function checkKonami(curr) {
-    const tokens = ["u", "d", "l", "r", "a", "b"];
-    for (const t of tokens) {
-      const pressedNow = curr[t] && !prevButtons[t];
+    const mapped = {
+      u: curr.up,
+      d: curr.down,
+      l: curr.left,
+      r: curr.right,
+      a: curr.a,
+      b: curr.b
+    };
+
+    for (const t of Object.keys(mapped)) {
+      const pressedNow = mapped[t] && !prevKonami[t];
+      prevKonami[t] = mapped[t];
+
       if (pressedNow) {
         if (t === KONAMI_SEQ[konamiIndex]) {
           konamiIndex++;
@@ -159,14 +177,14 @@ function initTVMode() {
     },
     (pkt) => {
       padInput = {
-        up: Boolean(pkt.u),
-        down: Boolean(pkt.d),
-        left: Boolean(pkt.l),
-        right: Boolean(pkt.r),
+        up: Boolean(pkt.up ?? pkt.u),
+        down: Boolean(pkt.down ?? pkt.d),
+        left: Boolean(pkt.left ?? pkt.l),
+        right: Boolean(pkt.right ?? pkt.r),
         a: Boolean(pkt.a),
         b: Boolean(pkt.b),
-        start: Boolean(pkt.st),
-        select: Boolean(pkt.sl)
+        start: Boolean(pkt.start ?? pkt.st),
+        select: Boolean(pkt.select ?? pkt.sl)
       };
     },
     (online) => {
@@ -210,9 +228,10 @@ function initTVMode() {
         stepPlayerPhysics(player, inp, dt, level, audio);
 
         // Camera forward scroll (locks at Defense Wall arena)
-        const targetCam = Math.min(1344, Math.max(level.camX, player.x - 96));
+        const maxCam = Math.max(0, level.width - 256);
+        const targetCam = Math.min(maxCam, Math.max(level.camX, player.x - 96));
         level.camX = targetCam;
-        if (level.camX >= 1344) {
+        if (maxCam > 0 && level.camX >= maxCam) {
           level.bossLocked = true;
         }
 
@@ -355,30 +374,36 @@ function initTVMode() {
   }
 
   function render() {
+    ctx.imageSmoothingEnabled = false;
     drawLevel1(ctx, level, elapsed);
 
     if (gameState === "TITLE") {
-      ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
       ctx.fillRect(16, 36, 224, 168);
+
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
 
       ctx.fillStyle = "#ef4444";
       ctx.font = "bold 24px monospace";
-      ctx.fillText("CONTRA", 78, 72);
+      ctx.fillText("CONTRA", 128, 52);
 
       ctx.fillStyle = "#fde047";
       ctx.font = "bold 11px monospace";
-      ctx.fillText("A JOLEVER", 56, 96);
+      ctx.fillText("A JOLEVER", 128, 86);
 
       ctx.fillStyle = "#e2e8f0";
-      ctx.font = "10px monospace";
-      ctx.fillText("KONAMI CODE: U U D D L R L R B A", 32, 126);
+      ctx.font = "9px monospace";
+      ctx.fillText("KONAMI CODE: U U D D L R L R B A", 128, 120);
 
       ctx.fillStyle = konamiBonus ? "#4ade80" : "#94a3b8";
-      ctx.fillText(konamiBonus ? "30 LIVES UNLOCKED!" : "STANDARD: 3 LIVES", 68, 144);
+      ctx.fillText(konamiBonus ? "30 LIVES UNLOCKED!" : "STANDARD: 3 LIVES", 128, 140);
 
       ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 11px monospace";
-      ctx.fillText("PRESS START TO PLAY", 62, 178);
+      ctx.font = "bold 10px monospace";
+      ctx.fillText("PRESS START TO PLAY", 128, 174);
+      ctx.restore();
       return;
     }
 
@@ -397,25 +422,33 @@ function initTVMode() {
     ctx.fillText(`WPN:${player.weapon}${player.rapid ? "+R" : ""}`, 82, 28);
 
     if (gameState === "GAMEOVER") {
-      ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.78)";
       ctx.fillRect(36, 84, 184, 68);
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
       ctx.fillStyle = "#ef4444";
       ctx.font = "bold 18px monospace";
-      ctx.fillText("GAME OVER", 72, 112);
+      ctx.fillText("GAME OVER", 128, 96);
       ctx.fillStyle = "#ffffff";
       ctx.font = "10px monospace";
-      ctx.fillText("PRESS START TO RETRY", 64, 134);
+      ctx.fillText("PRESS START TO RETRY", 128, 124);
+      ctx.restore();
     } else if (gameState === "VICTORY") {
-      ctx.fillStyle = "rgba(0, 0, 0, 0.78)";
-      ctx.fillRect(24, 76, 208, 86);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.8)";
+      ctx.fillRect(20, 76, 216, 88);
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
       ctx.fillStyle = "#4ade80";
-      ctx.font = "bold 15px monospace";
-      ctx.fillText("STAGE 1 CLEARED!", 56, 104);
+      ctx.font = "bold 14px monospace";
+      ctx.fillText("STAGE 1 CLEARED!", 128, 90);
       ctx.fillStyle = "#fde047";
-      ctx.font = "10px monospace";
-      ctx.fillText("CONGRATULATIONS ON CLEARING THE FIRST STAGE", 62, 124);
+      ctx.font = "9px monospace";
+      ctx.fillText("A JOLEVER PRODUCTION", 128, 114);
       ctx.fillStyle = "#ffffff";
-      ctx.fillText("PRESS START TO PLAY AGAIN", 52, 144);
+      ctx.fillText("PRESS START TO PLAY AGAIN", 128, 138);
+      ctx.restore();
     }
   }
 
@@ -436,5 +469,5 @@ if (params.get("pad") === "1") {
   initPadMode();
 } else {
   initTVMode();
-                                      }
-      
+      }
+        
