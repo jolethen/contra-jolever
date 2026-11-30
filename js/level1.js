@@ -1,6 +1,6 @@
 // Optional: set to a real path in your repo (e.g. "./stage1-map.png") once uploaded,
 // or leave as "" to render the stage directly with canvas shapes.
-const MAP_IMAGE_SRC = "const MAP_IMAGE_SRC = "./assets/stage1-map.png";
+const MAP_IMAGE_SRC = "const MAP_IMAGE_SRC = "./assets/stage1-map.jpeg";
   ";
 
 let mapImage = null;
