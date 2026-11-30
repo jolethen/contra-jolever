@@ -367,7 +367,7 @@ function initTVMode() {
 
       ctx.fillStyle = "#fde047";
       ctx.font = "bold 11px monospace";
-      ctx.fillText("HAPPY BIRTHDAY PAPA!", 56, 96);
+      ctx.fillText("A JOLEVER", 56, 96);
 
       ctx.fillStyle = "#e2e8f0";
       ctx.font = "10px monospace";
@@ -413,7 +413,7 @@ function initTVMode() {
       ctx.fillText("STAGE 1 CLEARED!", 56, 104);
       ctx.fillStyle = "#fde047";
       ctx.font = "10px monospace";
-      ctx.fillText("HAPPY BIRTHDAY PAPA!", 62, 124);
+      ctx.fillText("CONGRATULATIONS ON CLEARING THE FIRST STAGE", 62, 124);
       ctx.fillStyle = "#ffffff";
       ctx.fillText("PRESS START TO PLAY AGAIN", 52, 144);
     }
