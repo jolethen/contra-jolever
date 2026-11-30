@@ -421,6 +421,31 @@ function initTVMode() {
     ctx.fillText(`LIVES:${lives}`, 8, 28);
     ctx.fillText(`WPN:${player.weapon}${player.rapid ? "+R" : ""}`, 82, 28);
 
+    // Core HP bar when at the Defense Wall arena or once damaged
+    const core = level.enemies.find((e) => e.kind === "CORE");
+    if (core && (level.bossLocked || core.hp < 32)) {
+      const maxHp = 32;
+      const ratio = Math.max(0, Math.min(1, core.hp / maxHp));
+      const barX = 148;
+      const barY = 28;
+      const barW = 100;
+      const barH = 6;
+
+      ctx.save();
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.font = "bold 8px monospace";
+      ctx.fillStyle = "#fde047";
+      ctx.fillText("CORE", barX, barY - 9);
+
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
+
+      ctx.fillStyle = ratio > 0.5 ? "#ef4444" : ratio > 0.25 ? "#f97316" : "#facc15";
+      ctx.fillRect(barX, barY, Math.round(barW * ratio), barH);
+      ctx.restore();
+    }
+
     if (gameState === "GAMEOVER") {
       ctx.fillStyle = "rgba(0, 0, 0, 0.78)";
       ctx.fillRect(36, 84, 184, 68);
@@ -469,5 +494,4 @@ if (params.get("pad") === "1") {
   initPadMode();
 } else {
   initTVMode();
-      }
-        
+                                                }
