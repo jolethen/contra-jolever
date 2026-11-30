@@ -1,3 +1,22 @@
+// Optional: set to a real path in your repo (e.g. "./stage1-map.png") once uploaded,
+// or leave as "" to render the stage directly with canvas shapes.
+const MAP_IMAGE_SRC = "";
+
+let mapImage = null;
+if (MAP_IMAGE_SRC) {
+  mapImage = new Image();
+  mapImage.src = MAP_IMAGE_SRC;
+}
+
+function hasLoadedMapImage() {
+  return Boolean(
+    mapImage &&
+    mapImage.complete &&
+    mapImage.naturalWidth > 0 &&
+    mapImage.naturalHeight > 0
+  );
+}
+
 export function createLevel1() {
   const width = 1600;
   const waterY = 216;
@@ -15,7 +34,7 @@ export function createLevel1() {
     { x: 610, y: 136, w: 110, h: 10, kind: "ledge" },
     { x: 750, y: 176, w: 160, h: 24, kind: "ground" },
 
-    // Approach to Defense Wall base
+    // Approach to Defense Wall / fortress base
     { x: 960, y: 196, w: 640, h: 44, kind: "ground" },
     { x: 1080, y: 148, w: 120, h: 10, kind: "ledge" },
     { x: 1240, y: 122, w: 110, h: 10, kind: "ledge" }
@@ -53,34 +72,68 @@ export function createLevel1() {
 }
 
 export function drawLevel1(ctx, level, time) {
-  // Jungle sky & backdrop
-  ctx.fillStyle = "#0b172a";
-  ctx.fillRect(0, 0, 256, 240);
+  // If a real map image is loaded, slice the active 256x240 viewport from it
+  if (hasLoadedMapImage()) {
+    const srcScaleX = mapImage.naturalWidth / level.width;
+    const sx = Math.max(0, Math.min(mapImage.naturalWidth - 1, level.camX * srcScaleX));
+    const sw = Math.min(mapImage.naturalWidth - sx, 256 * srcScaleX);
+    const dw = Math.round(sw / srcScaleX);
 
-  // Distant foliage silhouettes
-  ctx.fillStyle = "#102a24";
-  for (let i = 0; i < 12; i++) {
-    const bx = Math.round(i * 48 - (level.camX * 0.35) % 48);
-    ctx.fillRect(bx, 60, 28, 150);
+    ctx.fillStyle = "#05070e";
+    ctx.fillRect(0, 0, 256, 240);
+    ctx.drawImage(mapImage, sx, 0, sw, mapImage.naturalHeight, 0, 0, dw, 240);
+    return;
   }
 
-  // Platforms
+  // Night sky & stars
+  ctx.fillStyle = "#05070e";
+  ctx.fillRect(0, 0, 256, 240);
+
+  ctx.fillStyle = "#94a3b8";
+  for (let i = 0; i < 20; i++) {
+    const starX = ((i * 41 - Math.floor(level.camX * 0.15)) % 256 + 256) % 256;
+    const starY = (i * 17) % 64;
+    ctx.fillRect(starX, starY, 1, 1);
+  }
+
+  // White/gray rock mounds & background jungle columns
+  const moundOffsets = [65, 195, 240, 285, 330, 375, 620, 1020];
+  for (const mx of moundOffsets) {
+    const x = Math.round(mx - level.camX * 0.6);
+    if (x < -20 || x > 276) continue;
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillRect(x + 3, 52, 8, 5);
+    ctx.fillStyle = "#f1f5f9";
+    ctx.fillRect(x + 1, 57, 12, 7);
+  }
+
+  ctx.fillStyle = "#2b160c";
+  for (let tx = 960; tx < 1420; tx += 18) {
+    const x = Math.round(tx - level.camX);
+    if (x < -20 || x > 276) continue;
+    ctx.fillRect(x, 54, 10, 142);
+  }
+
+  // Platforms (grass top + dirt base)
   for (const p of level.platforms) {
     const sx = Math.round(p.x - level.camX);
     if (sx + p.w < 0 || sx > 256) continue;
-    ctx.fillStyle = p.kind === "ground" ? "#2e7d32" : "#558b2f";
+
+    ctx.fillStyle = p.kind === "ground" ? "#16a34a" : "#4ade80";
     ctx.fillRect(sx, p.y, p.w, 5);
-    ctx.fillStyle = "#4e342e";
+    ctx.fillStyle = "#6b3714";
     ctx.fillRect(sx, p.y + 5, p.w, p.h - 5);
   }
 
-  // Defense Wall structure near end of Stage 1
+  // Defense Wall / fortress block near the end of Stage 1
   const wallX = Math.round(1415 - level.camX);
-  if (wallX < 256 && wallX + 95 > 0) {
-    ctx.fillStyle = "#334155";
+  if (wallX < 256 && wallX + 100 > 0) {
+    ctx.fillStyle = "#1d4ed8";
     ctx.fillRect(wallX, 72, 92, 124);
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillRect(wallX - 10, 86, 12, 110);
     ctx.fillStyle = "#1e293b";
-    ctx.fillRect(wallX + 8, 80, 76, 108);
+    ctx.fillRect(wallX + 10, 82, 72, 104);
   }
 
   // Water hazard
@@ -89,4 +142,4 @@ export function drawLevel1(ctx, level, time) {
   ctx.fillRect(0, level.waterY + waveOffset, 256, 240 - level.waterY);
   ctx.fillStyle = "#7dd3fc";
   ctx.fillRect(0, level.waterY + waveOffset, 256, 2);
-     }
+    }
