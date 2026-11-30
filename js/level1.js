@@ -1,5 +1,4 @@
-// Optional: set to a real path in your repo (e.g. "./stage1-map.png") once uploaded,
-// or leave as "" to render the stage directly with canvas shapes.
+// Set to your image path (e.g. "./assets/stage1-map.jpeg") or "" to use canvas shapes.
 const MAP_IMAGE_SRC = "./assets/stage1-map.jpeg";
 
 let mapImage = null;
@@ -76,8 +75,8 @@ export function drawLevel1(ctx, level, time) {
   if (hasLoadedMapImage()) {
     const srcScaleX = mapImage.naturalWidth / level.width;
     const sx = Math.max(0, Math.min(mapImage.naturalWidth - 1, level.camX * srcScaleX));
-    const sw = Math.min(mapImage.naturalWidth - sx, 256 * srcScaleX);
-    const dw = Math.round(sw / srcScaleX);
+    const sw = Math.max(1, Math.min(mapImage.naturalWidth - sx, 256 * srcScaleX));
+    const dw = Math.max(1, Math.min(256, Math.round(sw / srcScaleX)));
 
     ctx.fillStyle = "#05070e";
     ctx.fillRect(0, 0, 256, 240);
@@ -143,3 +142,4 @@ export function drawLevel1(ctx, level, time) {
   ctx.fillStyle = "#7dd3fc";
   ctx.fillRect(0, level.waterY + waveOffset, 256, 2);
     }
+      
