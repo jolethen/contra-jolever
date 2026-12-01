@@ -7,72 +7,171 @@ export function drawPlayer(ctx, p, camX) {
   const y = Math.round(p.y);
   const dir = p.facing >= 0 ? 1 : -1;
 
+  const outline = "#090d16";
+  const headband = "#dc2626";
+  const skin = "#eab686";
+  const skinShade = "#b87a4b";
+  const pants = "#1d4ed8";
+  const pantsLight = "#60a5fa";
+  const gunDark = "#334155";
+  const gunLight = "#cbd5e1";
+
   ctx.save();
   ctx.translate(x + p.w / 2, y + p.h / 2);
 
+  // Tucked somersault jump
   if (p.inAir && !p.shooting) {
-    // Tucked somersault jump
-    const spin = (p.animTimer * 16) * dir;
+    const spin = p.animTimer * 16 * dir;
     ctx.rotate(spin);
-    ctx.fillStyle = "#3b82f6"; // blue headband/shirt
-    ctx.fillRect(-5, -5, 10, 10);
-    ctx.fillStyle = "#f59e0b"; // skin/gear
-    ctx.fillRect(-3, -3, 6, 6);
-    ctx.fillStyle = "#ef4444"; // red headband tail
-    ctx.fillRect(-7, -2, 3, 2);
+
+    ctx.fillStyle = outline;
+    ctx.fillRect(-6, -6, 12, 12);
+
+    ctx.fillStyle = skin;
+    ctx.fillRect(-4, -4, 8, 8);
+
+    ctx.fillStyle = pants;
+    ctx.fillRect(-4, 0, 8, 4);
+
+    ctx.fillStyle = headband;
+    ctx.fillRect(-8, -3, 4, 2);
+    ctx.fillRect(-4, -4, 8, 2);
+
     ctx.restore();
     return;
   }
 
+  // Lying flat prone pose
   if (p.prone) {
-    // Lying flat prone pose
     ctx.scale(dir, 1);
-    ctx.fillStyle = "#3b82f6";
-    ctx.fillRect(-10, 1, 14, 5);
-    ctx.fillStyle = "#f59e0b";
-    ctx.fillRect(2, 0, 5, 4);
-    ctx.fillStyle = "#ef4444";
-    ctx.fillRect(-12, 1, 4, 2);
-    // Rifle barrel
-    ctx.fillStyle = "#cbd5e1";
-    ctx.fillRect(6, 2, 7, 2);
+
+    // Legs & boots stretched back
+    ctx.fillStyle = outline;
+    ctx.fillRect(-12, 1, 13, 6);
+    ctx.fillStyle = pants;
+    ctx.fillRect(-11, 2, 11, 4);
+    ctx.fillStyle = pantsLight;
+    ctx.fillRect(-8, 2, 3, 1);
+
+    // Torso, head & red headband forward
+    ctx.fillStyle = outline;
+    ctx.fillRect(0, 0, 10, 7);
+    ctx.fillStyle = skin;
+    ctx.fillRect(1, 1, 8, 5);
+    ctx.fillStyle = headband;
+    ctx.fillRect(1, 1, 6, 2);
+    ctx.fillStyle = outline;
+    ctx.fillRect(7, 3, 1, 1);
+
+    // Hand & rifle barrel pointing forward
+    ctx.fillStyle = skinShade;
+    ctx.fillRect(5, 3, 3, 2);
+    ctx.fillStyle = gunDark;
+    ctx.fillRect(7, 2, 7, 3);
+    ctx.fillStyle = gunLight;
+    ctx.fillRect(8, 2, 5, 1);
+
     ctx.restore();
     return;
   }
 
-  // Standing / running pose
+  // Standing / running pose with articulated legs, torso, hands & rifle
   ctx.scale(dir, 1);
-  const stride = Math.sin(p.animTimer * 18) * 3;
+  const stride = p.moving ? Math.sin(p.animTimer * 18) * 3 : 0;
+  const legLeftH = Math.max(4, Math.round(8 + stride));
+  const legRightH = Math.max(4, Math.round(8 - stride));
 
-  // Legs
-  ctx.fillStyle = "#1e3a8a";
-  ctx.fillRect(-4, 2, 3, 8 + (p.moving ? stride : 0));
-  ctx.fillRect(1, 2, 3, 8 - (p.moving ? stride : 0));
+  // Back leg & front leg (blue pants + outline + highlight)
+  ctx.fillStyle = outline;
+  ctx.fillRect(-5, 2, 4, legLeftH + 1);
+  ctx.fillRect(1, 2, 4, legRightH + 1);
 
-  // Torso
-  ctx.fillStyle = "#3b82f6";
+  ctx.fillStyle = pants;
+  ctx.fillRect(-4, 2, 3, legLeftH);
+  ctx.fillRect(2, 2, 3, legRightH);
+
+  ctx.fillStyle = pantsLight;
+  ctx.fillRect(2, 3, 1, 2);
+  ctx.fillRect(-4, 3, 1, 2);
+
+  // Muscular torso with shadow & highlight
+  ctx.fillStyle = outline;
   ctx.fillRect(-5, -6, 10, 9);
+  ctx.fillStyle = skin;
+  ctx.fillRect(-4, -5, 8, 7);
+  ctx.fillStyle = skinShade;
+  ctx.fillRect(-4, -5, 2, 7);
+  ctx.fillRect(-3, 0, 7, 2);
 
-  // Head + red headband
-  ctx.fillStyle = "#f59e0b";
-  ctx.fillRect(-4, -13, 8, 7);
-  ctx.fillStyle = "#ef4444";
-  ctx.fillRect(-4, -12, 8, 2);
-  ctx.fillRect(-8, -12, 4, 2);
+  // Head + red headband & trailing tail
+  ctx.fillStyle = outline;
+  ctx.fillRect(-5, -14, 10, 8);
+  ctx.fillStyle = headband;
+  ctx.fillRect(-9, -13, 4, 2);
+  ctx.fillStyle = skin;
+  ctx.fillRect(-4, -13, 8, 6);
+  ctx.fillStyle = headband;
+  ctx.fillRect(-4, -13, 8, 2);
+  ctx.fillStyle = outline;
+  ctx.fillRect(2, -10, 1, 1);
 
-  // Gun arm / aim barrel
-  ctx.fillStyle = "#e2e8f0";
-  const aim = p.aimDir;
+  // Gun barrel + hands/arms per aim direction
+  const aim = p.aimDir || "RIGHT";
   if (aim === "UP") {
+    ctx.fillStyle = outline;
+    ctx.fillRect(-1, -21, 5, 10);
+    ctx.fillStyle = gunDark;
     ctx.fillRect(0, -20, 3, 8);
+    ctx.fillStyle = gunLight;
+    ctx.fillRect(1, -19, 1, 6);
+    // Hands holding gun
+    ctx.fillStyle = skin;
+    ctx.fillRect(-1, -9, 5, 3);
+    ctx.fillRect(-1, -5, 5, 3);
   } else if (aim === "UP_RIGHT") {
+    ctx.fillStyle = outline;
+    ctx.fillRect(3, -18, 9, 5);
+    ctx.fillStyle = gunDark;
     ctx.fillRect(4, -17, 7, 3);
+    ctx.fillStyle = gunLight;
+    ctx.fillRect(5, -17, 5, 1);
+    // Support & trigger hands
+    ctx.fillStyle = skin;
+    ctx.fillRect(1, -11, 3, 3);
+    ctx.fillRect(4, -8, 3, 3);
   } else if (aim === "DOWN_RIGHT") {
+    ctx.fillStyle = outline;
+    ctx.fillRect(3, -2, 9, 5);
+    ctx.fillStyle = gunDark;
     ctx.fillRect(4, -1, 7, 3);
+    ctx.fillStyle = gunLight;
+    ctx.fillRect(5, -1, 5, 1);
+    // Hands
+    ctx.fillStyle = skin;
+    ctx.fillRect(1, -4, 3, 3);
+    ctx.fillRect(4, -2, 3, 3);
   } else if (aim === "DOWN") {
+    ctx.fillStyle = outline;
+    ctx.fillRect(-1, 4, 5, 9);
+    ctx.fillStyle = gunDark;
     ctx.fillRect(0, 5, 3, 7);
+    ctx.fillStyle = gunLight;
+    ctx.fillRect(1, 6, 1, 5);
+    // Hands
+    ctx.fillStyle = skin;
+    ctx.fillRect(-1, 2, 5, 3);
   } else {
+    // Classic forward rifle + both hands
+    ctx.fillStyle = outline;
+    ctx.fillRect(3, -7, 10, 5);
+    ctx.fillStyle = gunDark;
     ctx.fillRect(4, -6, 8, 3);
+    ctx.fillStyle = gunLight;
+    ctx.fillRect(5, -6, 6, 1);
+    // Hands gripping rifle
+    ctx.fillStyle = skin;
+    ctx.fillRect(1, -6, 3, 3);
+    ctx.fillRect(6, -5, 3, 2);
   }
 
   ctx.restore();
@@ -124,5 +223,5 @@ export function drawBullet(ctx, b, camX) {
   const y = Math.round(b.y);
   ctx.fillStyle = b.fromPlayer ? (b.color || "#fde047") : "#fb7185";
   ctx.fillRect(x - 2, y - 2, b.w || 5, b.h || 4);
-    }
-  
+      }
+                          
