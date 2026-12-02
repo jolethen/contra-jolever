@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CONTRA </title>
+  <title>CONTRA</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
 </head>
@@ -11,8 +11,17 @@
   <!-- TV DISPLAY MODE -->
   <div id="tv-view" class="view">
     <div id="hud-bar">
-      <span id="conn-badge" class="badge offline">TV CODE: <strong id="room-code">----</strong></span>
-      <span id="hint-text">Open <strong>?pad=1</strong> on phone to connect | Keyboard: Arrows + Z(Jump) + X(Shoot) + Enter</span>
+      <div class="hud-left">
+        <span id="conn-badge" class="badge offline">TV CODE: <strong id="room-code">----</strong></span>
+        <span id="players-badge" class="badge">P1: -- | P2: --</span>
+      </div>
+      <div class="hud-right">
+        <div id="mode-selector" class="mode-box" role="group" aria-label="Player count">
+          <button id="mode-1p" class="mode-btn active" type="button" data-players="1">1P</button>
+          <button id="mode-2p" class="mode-btn" type="button" data-players="2">2P</button>
+        </div>
+        <span id="hint-text">Open <strong>?pad=1</strong> on phone(s) | Arrows + Z(Jump) + X(Shoot) + Enter</span>
+      </div>
     </div>
     <canvas id="game-canvas" width="256" height="240"></canvas>
   </div>
@@ -24,7 +33,11 @@
         <input id="code-input" type="tel" maxlength="4" placeholder="TV CODE" autocomplete="off" />
         <button id="connect-btn" type="button">CONNECT</button>
       </div>
-      <span id="pad-status">NOT CONNECTED</span>
+      <div class="pad-meta-status">
+        <span id="pad-slot" class="slot-tag">SLOT: --</span>
+        <span id="pad-status">NOT CONNECTED</span>
+        <button id="fullscreen-btn" type="button">FULL</button>
+      </div>
     </div>
 
     <div id="nes-pad">
@@ -62,4 +75,3 @@
   <script type="module" src="js/game.js"></script>
 </body>
 </html>
-  
