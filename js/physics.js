@@ -3,10 +3,10 @@ export function resolveAim(input, facing, prone, inAir) {
     return facing >= 0 ? "RIGHT" : "LEFT";
   }
 
-  const u = input.up;
-  const d = input.down;
-  const l = input.left;
-  const r = input.right;
+  const u = Boolean(input.up);
+  const d = Boolean(input.down);
+  const l = Boolean(input.left);
+  const r = Boolean(input.right);
 
   if (u && r) return "UP_RIGHT";
   if (u && l) return "UP_LEFT";
@@ -34,7 +34,7 @@ export function aimVector(aimDir) {
 }
 
 export function stepPlayerPhysics(player, input, dt, level, audio) {
-  if (player.dead) return;
+  if (!player || player.dead) return;
 
   if (player.invulnTimer > 0) {
     player.invulnTimer = Math.max(0, player.invulnTimer - dt);
@@ -47,11 +47,13 @@ export function stepPlayerPhysics(player, input, dt, level, audio) {
   const gravity = 460;
   const jumpVel = -195;
 
-  const pressingLeft = input.left;
-  const pressingRight = input.right;
-  const pressingDown = input.down;
-  const jumpJustPressed = input.a && !player.prevA;
+  const pressingLeft = Boolean(input.left);
+  const pressingRight = Boolean(input.right);
+  const pressingDown = Boolean(input.down);
+  const jumpJustPressed = Boolean(input.a) && !Boolean(player.prevA);
   const dropThrough = pressingDown && jumpJustPressed && !player.inAir;
+
+  const prevH = player.h || 20;
 
   if (!player.inAir && pressingDown && !pressingLeft && !pressingRight) {
     player.prone = true;
@@ -73,8 +75,12 @@ export function stepPlayerPhysics(player, input, dt, level, audio) {
     }
   }
 
-  // Hitbox adjusts when prone
-  player.h = player.prone ? 8 : 20;
+  // Hitbox adjusts when prone; keep feet anchored when standing back up on ground
+  const nextH = player.prone ? 8 : 20;
+  if (!player.inAir && nextH > prevH) {
+    player.y -= nextH - prevH;
+  }
+  player.h = nextH;
 
   if (dropThrough) {
     player.dropTimer = 0.22;
@@ -131,11 +137,10 @@ export function stepPlayerPhysics(player, input, dt, level, audio) {
 }
 
 export function killPlayer(player, audio) {
-  if (player.dead || player.invulnTimer > 0) return;
+  if (!player || player.dead || player.invulnTimer > 0) return;
   player.dead = true;
   player.deathTimer = 1.1;
   player.weapon = "RIFLE";
   player.rapid = false;
   audio.playerDeath();
-                     }
-    
+}
