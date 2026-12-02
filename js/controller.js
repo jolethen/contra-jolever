@@ -11,6 +11,49 @@ export function createEmptyInput() {
   };
 }
 
+export function setPadSlotBadge(slotLabel) {
+  const el = document.getElementById("pad-slot");
+  if (!el) return;
+  el.textContent = slotLabel ? `SLOT: ${slotLabel}` : "SLOT: --";
+}
+
+export function togglePadFullscreen() {
+  const padView = document.getElementById("pad-view") || document.documentElement;
+  const fsBtn = document.getElementById("fullscreen-btn");
+
+  const isFs = Boolean(
+    document.fullscreenElement || document.webkitFullscreenElement
+  );
+
+  if (!isFs) {
+    const req =
+      padView.requestFullscreen ||
+      padView.webkitRequestFullscreen ||
+      document.documentElement.requestFullscreen ||
+      document.documentElement.webkitRequestFullscreen;
+    if (req) {
+      Promise.resolve(req.call(padView)).catch(() => {
+        // Fallback: keep viewport locked to 100dvh if fullscreen is restricted
+      });
+    }
+  } else {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) {
+      Promise.resolve(exit.call(document)).catch(() => {});
+    }
+  }
+
+  if (fsBtn) {
+    setTimeout(() => {
+      const active = Boolean(
+        document.fullscreenElement || document.webkitFullscreenElement
+      );
+      fsBtn.classList.toggle("active", active);
+      fsBtn.textContent = active ? "EXIT FS" : "FULL";
+    }, 80);
+  }
+}
+
 export class PhoneControllerUI {
   constructor(onStateChange) {
     this.onStateChange = onStateChange;
@@ -23,12 +66,27 @@ export class PhoneControllerUI {
       right: document.querySelector(".dpad-right")
     };
     this.actionBtns = Array.from(document.querySelectorAll("[data-btn]"));
+    this.fsBtn = document.getElementById("fullscreen-btn");
     this._bindEvents();
+    this._bindFullscreen();
+  }
+
+  _snapshot() {
+    return {
+      up: Boolean(this.state.up),
+      down: Boolean(this.state.down),
+      left: Boolean(this.state.left),
+      right: Boolean(this.state.right),
+      a: Boolean(this.state.a),
+      b: Boolean(this.state.b),
+      start: Boolean(this.state.start),
+      select: Boolean(this.state.select)
+    };
   }
 
   _emit() {
     this._syncVisuals();
-    this.onStateChange({ ...this.state });
+    this.onStateChange(this._snapshot());
   }
 
   _syncVisuals() {
@@ -52,38 +110,24 @@ export class PhoneControllerUI {
     const dy = clientY - cy;
     const dist = Math.hypot(dx, dy);
 
-    if (dist < 14) {
-      this.state.up = false;
-      this.state.down = false;
-      this.state.left = false;
-      this.state.right = false;
-      return;
-    }
+    this._clearDpad();
+    if (dist < 14) return;
 
     const angle = (Math.atan2(dy, dx) * 180) / Math.PI; // -180..180
     // 8-way sectors (45 deg each)
-    this.state.right = angle >= -22.5 && angle < 22.5;
-    this.state.downRight = angle >= 22.5 && angle < 67.5;
-    this.state.down = angle >= 67.5 && angle < 112.5;
-    this.state.downLeft = angle >= 112.5 && angle < 157.5;
-    this.state.left = angle >= 157.5 || angle < -157.5;
-    this.state.upLeft = angle >= -157.5 && angle < -112.5;
-    this.state.up = angle >= -112.5 && angle < -67.5;
-    this.state.upRight = angle >= -67.5 && angle < -22.5;
+    const right = angle >= -22.5 && angle < 22.5;
+    const downRight = angle >= 22.5 && angle < 67.5;
+    const down = angle >= 67.5 && angle < 112.5;
+    const downLeft = angle >= 112.5 && angle < 157.5;
+    const left = angle >= 157.5 || angle < -157.5;
+    const upLeft = angle >= -157.5 && angle < -112.5;
+    const up = angle >= -112.5 && angle < -67.5;
+    const upRight = angle >= -67.5 && angle < -22.5;
 
-    if (this.state.downRight) {
-      this.state.down = true;
-      this.state.right = true;
-    } else if (this.state.downLeft) {
-      this.state.down = true;
-      this.state.left = true;
-    } else if (this.state.upLeft) {
-      this.state.up = true;
-      this.state.left = true;
-    } else if (this.state.upRight) {
-      this.state.up = true;
-      this.state.right = true;
-    }
+    this.state.right = right || downRight || upRight;
+    this.state.left = left || downLeft || upLeft;
+    this.state.down = down || downRight || downLeft;
+    this.state.up = up || upLeft || upRight;
   }
 
   _clearDpad() {
@@ -91,6 +135,28 @@ export class PhoneControllerUI {
     this.state.down = false;
     this.state.left = false;
     this.state.right = false;
+  }
+
+  _bindFullscreen() {
+    if (!this.fsBtn) return;
+    this.fsBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      togglePadFullscreen();
+    });
+    this.fsBtn.addEventListener("touchend", (e) => {
+      e.preventDefault();
+      togglePadFullscreen();
+    }, { passive: false });
+
+    const onFsChange = () => {
+      const active = Boolean(
+        document.fullscreenElement || document.webkitFullscreenElement
+      );
+      this.fsBtn.classList.toggle("active", active);
+      this.fsBtn.textContent = active ? "EXIT FS" : "FULL";
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    document.addEventListener("webkitfullscreenchange", onFsChange);
   }
 
   _bindEvents() {
