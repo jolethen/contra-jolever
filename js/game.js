@@ -1,5 +1,10 @@
 import { TVPeerHost, PadPeerClient } from "./peer-link.js";
-import { createEmptyInput, PhoneControllerUI, KeyboardInput } from "./controller.js";
+import {
+  createEmptyInput,
+  PhoneControllerUI,
+  KeyboardInput,
+  setPadSlotBadge
+} from "./controller.js";
 import { RetroAudio } from "./audio.js";
 import { drawPlayer, drawEnemy, drawBullet } from "./sprites.js";
 import { stepPlayerPhysics, killPlayer } from "./physics.js";
@@ -8,6 +13,20 @@ import { createLevel1, drawLevel1 } from "./level1.js";
 
 const KONAMI_SEQ = ["u", "u", "d", "d", "l", "r", "l", "r", "b", "a"];
 
+function normalizePacket(pkt) {
+  if (!pkt || typeof pkt !== "object") return createEmptyInput();
+  return {
+    up: Boolean(pkt.up ?? pkt.u),
+    down: Boolean(pkt.down ?? pkt.d),
+    left: Boolean(pkt.left ?? pkt.l),
+    right: Boolean(pkt.right ?? pkt.r),
+    a: Boolean(pkt.a),
+    b: Boolean(pkt.b),
+    start: Boolean(pkt.start ?? pkt.st),
+    select: Boolean(pkt.select ?? pkt.sl)
+  };
+}
+
 function initPadMode() {
   document.getElementById("tv-view")?.classList.add("hidden");
   document.getElementById("pad-view")?.classList.remove("hidden");
@@ -15,13 +34,28 @@ function initPadMode() {
   const statusEl = document.getElementById("pad-status");
   const codeInput = document.getElementById("code-input");
   const connectBtn = document.getElementById("connect-btn");
+  setPadSlotBadge(null);
 
   const client = new PadPeerClient((msg, ok) => {
     if (statusEl) {
       statusEl.textContent = msg;
       statusEl.classList.toggle("connected", Boolean(ok));
     }
+    if (!ok) {
+      setPadSlotBadge(null);
+    }
   });
+
+  // If TVPeerHost sends a slot assignment message (e.g. { type: "slot", slot: 1 | 2 })
+  const origOnData = client.onData;
+  if (typeof origOnData === "function") {
+    client.onData = (data) => {
+      if (data && data.type === "slot" && (data.slot === 1 || data.slot === 2)) {
+        setPadSlotBadge(`P${data.slot}`);
+      }
+      origOnData(data);
+    };
+  }
 
   const padUI = new PhoneControllerUI((state) => {
     client.sendState(state);
@@ -33,37 +67,12 @@ function initPadMode() {
   });
 }
 
-function initTVMode() {
-  const canvas = document.getElementById("game-canvas");
-  const ctx = canvas.getContext("2d");
-  ctx.imageSmoothingEnabled = false;
-
-  const codeEl = document.getElementById("room-code");
-  const badgeEl = document.getElementById("conn-badge");
-  const audio = new RetroAudio();
-  const kb = new KeyboardInput();
-
-  let padInput = createEmptyInput();
-  let gameState = "TITLE"; // TITLE | PLAYING | VICTORY | GAMEOVER
-  let lives = 3;
-  let konamiBonus = false;
-  let konamiIndex = 0;
-  let prevButtons = {};
-  let prevKonami = {
-    u: false,
-    d: false,
-    l: false,
-    r: false,
-    a: false,
-    b: false
-  };
-  let elapsed = 0;
-  let level = createLevel1();
-  let bullets = [];
-
-  const player = {
-    x: 40,
-    y: 120,
+function createPlayerState(slot, x, y, palette) {
+  return {
+    slot,
+    palette,
+    x,
+    y,
     w: 12,
     h: 20,
     vx: 0,
@@ -81,65 +90,184 @@ function initTVMode() {
     dead: false,
     deathTimer: 0,
     animTimer: 0,
-    prevA: false
+    prevA: false,
+    prevB: false,
+    lives: 3
   };
+}
+
+function initTVMode() {
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+
+  const codeEl = document.getElementById("room-code");
+  const badgeEl = document.getElementById("conn-badge");
+  const playersBadgeEl = document.getElementById("players-badge");
+  const mode1pBtn = document.getElementById("mode-1p");
+  const mode2pBtn = document.getElementById("mode-2p");
+  const audio = new RetroAudio();
+  const kb = new KeyboardInput();
+
+  let playerCountMode = 1; // 1 | 2
+  let padInputs = {
+    1: createEmptyInput(),
+    2: createEmptyInput()
+  };
+  let connectedSlots = {
+    1: false,
+    2: false
+  };
+
+  let gameState = "TITLE"; // TITLE | PLAYING | VICTORY | GAMEOVER
+  let konamiBonus = false;
+  let konamiIndex = 0;
+  let prevP1Buttons = {};
+  let prevP2Buttons = {};
+  let prevKonami = {
+    u: false,
+    d: false,
+    l: false,
+    r: false,
+    a: false,
+    b: false
+  };
+  let elapsed = 0;
+  let level = createLevel1();
+  let bullets = [];
+
+  const p1 = createPlayerState(1, 40, 120, "BLUE");
+  const p2 = createPlayerState(2, 24, 120, "RED");
+
+  function getActivePlayers() {
+    return playerCountMode === 2 ? [p1, p2] : [p1];
+  }
+
+  function syncModeUI() {
+    mode1pBtn?.classList.toggle("active", playerCountMode === 1);
+    mode2pBtn?.classList.toggle("active", playerCountMode === 2);
+    if (playersBadgeEl) {
+      const p1Status = connectedSlots[1] ? "READY" : (playerCountMode === 1 ? "P1/KB" : "WAIT");
+      const p2Status = playerCountMode === 2 ? (connectedSlots[2] ? "READY" : "WAIT") : "OFF";
+      playersBadgeEl.textContent = `P1:${p1Status} | P2:${p2Status}`;
+    }
+  }
+
+  function setPlayerCount(count) {
+    const next = count === 2 ? 2 : 1;
+    if (playerCountMode === next) return;
+    playerCountMode = next;
+    syncModeUI();
+  }
+
+  mode1pBtn?.addEventListener("click", () => setPlayerCount(1));
+  mode2pBtn?.addEventListener("click", () => setPlayerCount(2));
+
+  canvas.addEventListener("click", (ev) => {
+    if (gameState !== "TITLE") return;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const vx = ((ev.clientX - rect.left) / rect.width) * 256;
+    const vy = ((ev.clientY - rect.top) / rect.height) * 240;
+    if (vy >= 152 && vy <= 170) {
+      if (vx < 128) setPlayerCount(1);
+      else setPlayerCount(2);
+    }
+  });
+
+  function resetSinglePlayer(p, startX, startY, startLives) {
+    p.x = startX;
+    p.y = startY;
+    p.vx = 0;
+    p.vy = 0;
+    p.facing = 1;
+    p.aimDir = "RIGHT";
+    p.prone = false;
+    p.inAir = true;
+    p.moving = false;
+    p.weapon = "RIFLE";
+    p.rapid = false;
+    p.fireCooldown = 0;
+    p.dropTimer = 0;
+    p.invulnTimer = 2.0;
+    p.dead = false;
+    p.deathTimer = 0;
+    p.animTimer = 0;
+    p.prevA = false;
+    p.prevB = false;
+    p.lives = startLives;
+  }
 
   function resetRun() {
     level = createLevel1();
     bullets = [];
-    lives = konamiBonus ? 30 : 3;
-    player.x = 40;
-    player.y = 120;
-    player.vx = 0;
-    player.vy = 0;
-    player.facing = 1;
-    player.aimDir = "RIGHT";
-    player.prone = false;
-    player.inAir = true;
-    player.weapon = "RIFLE";
-    player.rapid = false;
-    player.fireCooldown = 0;
-    player.dropTimer = 0;
-    player.invulnTimer = 2.0;
-    player.dead = false;
-    player.deathTimer = 0;
+    const baseLives = konamiBonus ? 30 : 3;
+
+    resetSinglePlayer(p1, 40, 120, baseLives);
+    resetSinglePlayer(p2, 24, 120, playerCountMode === 2 ? baseLives : 0);
+
+    // Subtle 2P boss scaling so two players don't melt the wall instantly
+    if (playerCountMode === 2) {
+      for (const e of level.enemies) {
+        if (e.kind === "TURRET") e.hp = Math.round(e.hp * 1.35);
+        if (e.kind === "CORE") {
+          e.hp = Math.round(e.hp * 1.45);
+          e.maxHp = e.hp;
+        }
+      }
+    }
+    for (const e of level.enemies) {
+      if (e.kind === "CORE" && !e.maxHp) e.maxHp = e.hp;
+    }
+
+    prevP1Buttons = {};
+    prevP2Buttons = {};
     gameState = "PLAYING";
     audio.unlock();
     audio.startBgm();
   }
 
-  function respawnPlayer() {
-    lives -= 1;
-    if (lives <= 0) {
-      lives = 0;
-      gameState = "GAMEOVER";
-      audio.stopBgm();
+  function respawnPlayer(p) {
+    p.lives -= 1;
+    if (p.lives <= 0) {
+      p.lives = 0;
+      p.dead = true;
+      const anyAlive = getActivePlayers().some((pl) => pl.lives > 0);
+      if (!anyAlive) {
+        gameState = "GAMEOVER";
+        audio.stopBgm();
+      }
       return;
     }
-    player.x = Math.max(24, level.camX + 28);
-    player.y = 40;
-    player.vx = 0;
-    player.vy = 0;
-    player.prone = false;
-    player.inAir = true;
-    player.weapon = "RIFLE";
-    player.rapid = false;
-    player.dead = false;
-    player.invulnTimer = 2.5;
+    p.x = Math.max(24, level.camX + 28 + (p.slot === 2 ? 14 : 0));
+    p.y = 40;
+    p.vx = 0;
+    p.vy = 0;
+    p.prone = false;
+    p.inAir = true;
+    p.weapon = "RIFLE";
+    p.rapid = false;
+    p.dead = false;
+    p.deathTimer = 0;
+    p.invulnTimer = 2.5;
     audio.startBgm();
   }
 
-  function mergeInput() {
-    return {
-      up: Boolean(padInput.up) || Boolean(kb.state.up),
-      down: Boolean(padInput.down) || Boolean(kb.state.down),
-      left: Boolean(padInput.left) || Boolean(kb.state.left),
-      right: Boolean(padInput.right) || Boolean(kb.state.right),
-      a: Boolean(padInput.a) || Boolean(kb.state.a),
-      b: Boolean(padInput.b) || Boolean(kb.state.b),
-      start: Boolean(padInput.start) || Boolean(kb.state.start),
-      select: Boolean(padInput.select) || Boolean(kb.state.select)
-    };
+  function getPlayerInput(slot) {
+    const pad = padInputs[slot] || createEmptyInput();
+    if (slot === 1) {
+      return {
+        up: Boolean(pad.up) || Boolean(kb.state.up),
+        down: Boolean(pad.down) || Boolean(kb.state.down),
+        left: Boolean(pad.left) || Boolean(kb.state.left),
+        right: Boolean(pad.right) || Boolean(kb.state.right),
+        a: Boolean(pad.a) || Boolean(kb.state.a),
+        b: Boolean(pad.b) || Boolean(kb.state.b),
+        start: Boolean(pad.start) || Boolean(kb.state.start),
+        select: Boolean(pad.select) || Boolean(kb.state.select)
+      };
+    }
+    return { ...pad };
   }
 
   function checkKonami(curr) {
@@ -171,29 +299,41 @@ function initTVMode() {
     }
   }
 
+  function handleIncomingPacket(pkt, slotHint) {
+    const clean = normalizePacket(pkt);
+    const slot = slotHint === 2 || pkt?.slot === 2 || pkt?.player === 2 ? 2 : 1;
+    connectedSlots[slot] = true;
+    padInputs[slot] = clean;
+    syncModeUI();
+  }
+
   const host = new TVPeerHost(
     (code) => {
       if (codeEl) codeEl.textContent = code;
     },
-    (pkt) => {
-      padInput = {
-        up: Boolean(pkt.up ?? pkt.u),
-        down: Boolean(pkt.down ?? pkt.d),
-        left: Boolean(pkt.left ?? pkt.l),
-        right: Boolean(pkt.right ?? pkt.r),
-        a: Boolean(pkt.a),
-        b: Boolean(pkt.b),
-        start: Boolean(pkt.start ?? pkt.st),
-        select: Boolean(pkt.select ?? pkt.sl)
-      };
+    (pkt, maybeSlot) => {
+      handleIncomingPacket(pkt, maybeSlot);
     },
-    (online) => {
-      if (!badgeEl) return;
-      badgeEl.classList.toggle("online", online);
-      badgeEl.classList.toggle("offline", !online);
+    (online, extra) => {
+      if (badgeEl) {
+        badgeEl.classList.toggle("online", Boolean(online));
+        badgeEl.classList.toggle("offline", !online);
+      }
+      if (extra && typeof extra.p1Connected === "boolean") {
+        connectedSlots[1] = extra.p1Connected;
+      }
+      if (extra && typeof extra.p2Connected === "boolean") {
+        connectedSlots[2] = extra.p2Connected;
+      }
+      if (typeof online === "boolean" && !online) {
+        connectedSlots[1] = false;
+        connectedSlots[2] = false;
+      }
+      syncModeUI();
     }
   );
   host.init();
+  syncModeUI();
 
   function rectsOverlap(a, b) {
     return (
@@ -204,13 +344,38 @@ function initTVMode() {
     );
   }
 
+  function nearestAlivePlayer(ex, ey) {
+    const active = getActivePlayers().filter((pl) => !pl.dead && pl.lives > 0);
+    if (active.length === 0) return p1;
+    let best = active[0];
+    let bestDist = Math.hypot(best.x - ex, best.y - ey);
+    for (let i = 1; i < active.length; i++) {
+      const d = Math.hypot(active[i].x - ex, active[i].y - ey);
+      if (d < bestDist) {
+        best = active[i];
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
   function update(dt) {
     elapsed += dt;
-    const inp = mergeInput();
-    const startJustPressed = inp.start && !prevButtons.start;
+    const inp1 = getPlayerInput(1);
+    const inp2 = getPlayerInput(2);
+    const startJustPressed =
+      (inp1.start && !prevP1Buttons.start) ||
+      (playerCountMode === 2 && inp2.start && !prevP2Buttons.start);
+    const selectJustPressed =
+      (inp1.select && !prevP1Buttons.select) ||
+      (playerCountMode === 2 && inp2.select && !prevP2Buttons.select);
 
     if (gameState === "TITLE") {
-      checkKonami(inp);
+      checkKonami(inp1);
+      if (playerCountMode === 2) checkKonami(inp2);
+      if (selectJustPressed) {
+        setPlayerCount(playerCountMode === 1 ? 2 : 1);
+      }
       if (startJustPressed) {
         resetRun();
       }
@@ -219,29 +384,50 @@ function initTVMode() {
         resetRun();
       }
     } else if (gameState === "PLAYING") {
-      if (player.dead) {
-        player.deathTimer -= dt;
-        if (player.deathTimer <= 0) {
-          respawnPlayer();
-        }
-      } else {
-        stepPlayerPhysics(player, inp, dt, level, audio);
+      const activePlayers = getActivePlayers();
 
-        // Camera forward scroll (locks at Defense Wall arena)
+      // Update each active player independently
+      for (const pl of activePlayers) {
+        const inp = pl.slot === 2 ? inp2 : inp1;
+        const prevB = pl.slot === 2 ? prevP2Buttons.b : prevP1Buttons.b;
+
+        if (pl.lives <= 0) continue;
+
+        if (pl.dead) {
+          pl.deathTimer -= dt;
+          if (pl.deathTimer <= 0) {
+            respawnPlayer(pl);
+          }
+        } else {
+          stepPlayerPhysics(pl, inp, dt, level, audio);
+
+          // Keep trailing player from walking off left edge of screen
+          const minX = level.camX + 4;
+          if (pl.x < minX) {
+            pl.x = minX;
+            if (pl.vx < 0) pl.vx = 0;
+          }
+
+          // Firing
+          const autofire = pl.weapon === "MACHINE" || pl.rapid;
+          const shouldFire = autofire ? inp.b : (inp.b && !prevB);
+          if (shouldFire && pl.fireCooldown <= 0) {
+            firePlayerWeapon(pl, bullets, audio);
+          }
+          pl.prevA = inp.a;
+        }
+      }
+
+      // Camera forward scroll based on lead alive player (locks at Defense Wall arena)
+      const alivePlayers = activePlayers.filter((pl) => !pl.dead && pl.lives > 0);
+      if (alivePlayers.length > 0) {
+        const leadX = Math.max(...alivePlayers.map((pl) => pl.x));
         const maxCam = Math.max(0, level.width - 256);
-        const targetCam = Math.min(maxCam, Math.max(level.camX, player.x - 96));
+        const targetCam = Math.min(maxCam, Math.max(level.camX, leadX - 96));
         level.camX = targetCam;
         if (maxCam > 0 && level.camX >= maxCam) {
           level.bossLocked = true;
         }
-
-        // Firing
-        const autofire = player.weapon === "MACHINE" || player.rapid;
-        const shouldFire = autofire ? inp.b : (inp.b && !prevButtons.b);
-        if (shouldFire && player.fireCooldown <= 0) {
-          firePlayerWeapon(player, bullets, audio);
-        }
-        player.prevA = inp.a;
       }
 
       // Update enemies & capsules
@@ -260,13 +446,20 @@ function initTVMode() {
             e.y = level.waterY - 14;
             e.vy = 0;
           }
-          if (!player.dead && rectsOverlap(player, e)) {
-            if (e.weaponCode === "R") {
-              player.rapid = true;
-            } else {
-              player.weapon = e.weaponCode;
+          let pickedUp = false;
+          for (const pl of alivePlayers) {
+            if (rectsOverlap(pl, e)) {
+              if (e.weaponCode === "R") {
+                pl.rapid = true;
+              } else {
+                pl.weapon = e.weaponCode;
+              }
+              audio.powerup();
+              pickedUp = true;
+              break;
             }
-            audio.powerup();
+          }
+          if (pickedUp) {
             level.enemies.splice(i, 1);
           }
         } else if (e.kind === "SOLDIER") {
@@ -275,10 +468,11 @@ function initTVMode() {
             e.shootTimer -= dt;
             if (e.shootTimer <= 0) {
               e.shootTimer = 2.1;
+              const target = nearestAlivePlayer(e.x, e.y);
               bullets.push({
                 x: e.x,
                 y: e.y + 8,
-                vx: (player.x < e.x ? -1 : 1) * 95,
+                vx: (target.x < e.x ? -1 : 1) * 95,
                 vy: 0,
                 w: 4,
                 h: 4,
@@ -286,8 +480,11 @@ function initTVMode() {
                 life: 2.5
               });
             }
-            if (!player.dead && rectsOverlap(player, e)) {
-              killPlayer(player, audio);
+            for (const pl of alivePlayers) {
+              if (rectsOverlap(pl, e)) {
+                killPlayer(pl, audio);
+                break;
+              }
             }
           }
         } else if (e.kind === "TURRET" || e.kind === "CORE") {
@@ -295,8 +492,9 @@ function initTVMode() {
             e.shootTimer -= dt;
             if (e.shootTimer <= 0) {
               e.shootTimer = e.kind === "CORE" ? 1.6 : 1.9;
-              const dx = player.x - e.x;
-              const dy = player.y - e.y;
+              const target = nearestAlivePlayer(e.x, e.y);
+              const dx = target.x - e.x;
+              const dy = target.y - e.y;
               const len = Math.hypot(dx, dy) || 1;
               bullets.push({
                 x: e.x,
@@ -363,14 +561,24 @@ function initTVMode() {
           if (hitSomething) {
             bullets.splice(i, 1);
           }
-        } else if (!player.dead && rectsOverlap(b, player)) {
-          bullets.splice(i, 1);
-          killPlayer(player, audio);
+        } else {
+          let hitPlayer = false;
+          for (const pl of alivePlayers) {
+            if (rectsOverlap(b, pl)) {
+              killPlayer(pl, audio);
+              hitPlayer = true;
+              break;
+            }
+          }
+          if (hitPlayer) {
+            bullets.splice(i, 1);
+          }
         }
       }
     }
 
-    prevButtons = { ...inp };
+    prevP1Buttons = { ...inp1 };
+    prevP2Buttons = { ...inp2 };
   }
 
   function render() {
@@ -379,7 +587,7 @@ function initTVMode() {
 
     if (gameState === "TITLE") {
       ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
-      ctx.fillRect(16, 36, 224, 168);
+      ctx.fillRect(16, 36, 224, 174);
 
       ctx.save();
       ctx.textAlign = "center";
@@ -387,22 +595,28 @@ function initTVMode() {
 
       ctx.fillStyle = "#ef4444";
       ctx.font = "bold 24px monospace";
-      ctx.fillText("CONTRA", 128, 52);
+      ctx.fillText("CONTRA", 128, 48);
 
       ctx.fillStyle = "#fde047";
       ctx.font = "bold 11px monospace";
-      ctx.fillText("A JOLEVER", 128, 86);
+      ctx.fillText("A JOLEVER", 128, 80);
 
       ctx.fillStyle = "#e2e8f0";
       ctx.font = "9px monospace";
-      ctx.fillText("KONAMI CODE: U U D D L R L R B A", 128, 120);
+      ctx.fillText("KONAMI CODE: U U D D L R L R B A", 128, 108);
 
       ctx.fillStyle = konamiBonus ? "#4ade80" : "#94a3b8";
-      ctx.fillText(konamiBonus ? "30 LIVES UNLOCKED!" : "STANDARD: 3 LIVES", 128, 140);
+      ctx.fillText(konamiBonus ? "30 LIVES UNLOCKED!" : "STANDARD: 3 LIVES", 128, 126);
+
+      ctx.font = "bold 10px monospace";
+      ctx.fillStyle = playerCountMode === 1 ? "#fde047" : "#94a3b8";
+      ctx.fillText(`${playerCountMode === 1 ? "> " : "  "}1 PLAYER`, 78, 154);
+      ctx.fillStyle = playerCountMode === 2 ? "#fde047" : "#94a3b8";
+      ctx.fillText(`${playerCountMode === 2 ? "> " : "  "}2 PLAYERS`, 176, 154);
 
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 10px monospace";
-      ctx.fillText("PRESS START TO PLAY", 128, 174);
+      ctx.fillText("PRESS START TO PLAY", 128, 184);
       ctx.restore();
       return;
     }
@@ -413,19 +627,32 @@ function initTVMode() {
     for (const b of bullets) {
       drawBullet(ctx, b, level.camX);
     }
-    drawPlayer(ctx, player, level.camX);
+
+    const activePlayers = getActivePlayers();
+    for (const pl of activePlayers) {
+      if (pl.lives > 0 || !pl.dead) {
+        drawPlayer(ctx, pl, level.camX);
+      }
+    }
 
     // Top-left NES HUD
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 9px monospace";
-    ctx.fillText(`LIVES:${lives}`, 8, 28);
-    ctx.fillText(`WPN:${player.weapon}${player.rapid ? "+R" : ""}`, 82, 28);
+    if (playerCountMode === 1) {
+      ctx.fillText(`LIVES:${p1.lives}`, 8, 28);
+      ctx.fillText(`WPN:${p1.weapon}${p1.rapid ? "+R" : ""}`, 82, 28);
+    } else {
+      ctx.fillStyle = "#60a5fa";
+      ctx.fillText(`1P:${p1.lives} [${p1.weapon.slice(0, 1)}${p1.rapid ? "R" : ""}]`, 8, 28);
+      ctx.fillStyle = "#f87171";
+      ctx.fillText(`2P:${p2.lives} [${p2.weapon.slice(0, 1)}${p2.rapid ? "R" : ""}]`, 84, 28);
+    }
 
     // Core HP bar when at the Defense Wall arena or once damaged
     const core = level.enemies.find((e) => e.kind === "CORE");
-    if (core && (level.bossLocked || core.hp < 32)) {
-      const maxHp = 32;
-      const ratio = Math.max(0, Math.min(1, core.hp / maxHp));
+    const maxCoreHp = core?.maxHp || 32;
+    if (core && (level.bossLocked || core.hp < maxCoreHp)) {
+      const ratio = Math.max(0, Math.min(1, core.hp / maxCoreHp));
       const barX = 148;
       const barY = 28;
       const barW = 100;
@@ -454,44 +681,4 @@ function initTVMode() {
       ctx.textBaseline = "top";
       ctx.fillStyle = "#ef4444";
       ctx.font = "bold 18px monospace";
-      ctx.fillText("GAME OVER", 128, 96);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "10px monospace";
-      ctx.fillText("PRESS START TO RETRY", 128, 124);
-      ctx.restore();
-    } else if (gameState === "VICTORY") {
-      ctx.fillStyle = "rgba(0, 0, 0, 0.8)";
-      ctx.fillRect(20, 76, 216, 88);
-      ctx.save();
-      ctx.textAlign = "center";
-      ctx.textBaseline = "top";
-      ctx.fillStyle = "#4ade80";
-      ctx.font = "bold 14px monospace";
-      ctx.fillText("STAGE 1 CLEARED!", 128, 90);
-      ctx.fillStyle = "#fde047";
-      ctx.font = "9px monospace";
-      ctx.fillText("A JOLEVER PRODUCTION", 128, 114);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText("PRESS START TO PLAY AGAIN", 128, 138);
-      ctx.restore();
-    }
-  }
-
-  let lastTime = performance.now();
-  function loop(now) {
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
-    lastTime = now;
-    update(dt);
-    render();
-    requestAnimationFrame(loop);
-  }
-
-  requestAnimationFrame(loop);
-}
-
-const params = new URLSearchParams(window.location.search);
-if (params.get("pad") === "1") {
-  initPadMode();
-} else {
-  initTVMode();
-                                                }
+      ctx.
