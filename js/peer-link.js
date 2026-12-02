@@ -6,11 +6,28 @@ export class TVPeerHost {
     this.code = String(Math.floor(1000 + Math.random() * 9000));
     this.peer = null;
     this.conn = null;
+    this.conns = [];
+    this.connSlots = new Map();
+  }
+
+  _assignSlot(conn) {
+    const used = new Set(this.connSlots.values());
+    if (!used.has(1)) return 1;
+    if (!used.has(2)) return 2;
+    return null; // extra spectator/overflow connection
+  }
+
+  _emitStatus() {
+    const used = new Set(this.connSlots.values());
+    const p1Connected = used.has(1);
+    const p2Connected = used.has(2);
+    const anyOnline = this.conns.some((c) => c && c.open);
+    this.onStatusChange(anyOnline, { p1Connected, p2Connected });
   }
 
   init() {
     if (typeof Peer === "undefined") {
-      this.onStatusChange(false);
+      this.onStatusChange(false, { p1Connected: false, p2Connected: false });
       return;
     }
 
@@ -19,42 +36,63 @@ export class TVPeerHost {
 
     this.peer.on("open", () => {
       this.onCodeReady(this.code);
+      this._emitStatus();
     });
 
     this.peer.on("connection", (conn) => {
       this.conn = conn;
+      this.conns.push(conn);
+
+      const assignedSlot = this._assignSlot(conn);
+      if (assignedSlot === 1 || assignedSlot === 2) {
+        this.connSlots.set(conn, assignedSlot);
+      }
+
       conn.on("open", () => {
-        this.onStatusChange(true);
+        const slot = this.connSlots.get(conn);
+        if ((slot === 1 || slot === 2) && typeof conn.send === "function") {
+          try {
+            conn.send({ type: "slot", slot });
+          } catch (_) {}
+        }
+        this._emitStatus();
       });
+
       conn.on("data", (data) => {
-        if (data && typeof data === "object") {
-          this.onInput(data);
+        if (!data || typeof data !== "object") return;
+        const slot = this.connSlots.get(conn);
+        if (slot === 1 || slot === 2) {
+          this.onInput({ ...data, slot }, slot);
         }
       });
-      conn.on("close", () => {
+
+      const cleanupConn = () => {
+        this.connSlots.delete(conn);
+        this.conns = this.conns.filter((c) => c !== conn);
         if (this.conn === conn) {
-          this.conn = null;
-          this.onStatusChange(false);
+          this.conn = this.conns[this.conns.length - 1] || null;
         }
-      });
-      conn.on("error", () => {
-        this.onStatusChange(false);
-      });
+        this._emitStatus();
+      };
+
+      conn.on("close", cleanupConn);
+      conn.on("error", cleanupConn);
     });
 
     this.peer.on("disconnected", () => {
-      this.onStatusChange(false);
+      this._emitStatus();
     });
 
     this.peer.on("error", () => {
-      this.onStatusChange(false);
+      this._emitStatus();
     });
   }
 }
 
 export class PadPeerClient {
-  constructor(onStatusChange) {
+  constructor(onStatusChange, onData) {
     this.onStatusChange = onStatusChange;
+    this.onData = typeof onData === "function" ? onData : null;
     this.peer = null;
     this.conn = null;
     this.lastSent = "";
@@ -89,6 +127,12 @@ export class PadPeerClient {
         this.onStatusChange("CONNECTED TO TV", true);
       });
 
+      conn.on("data", (data) => {
+        if (typeof this.onData === "function") {
+          this.onData(data);
+        }
+      });
+
       conn.on("close", () => {
         this.onStatusChange("DISCONNECTED", false);
       });
@@ -120,5 +164,5 @@ export class PadPeerClient {
     this.lastSent = serialized;
     this.conn.send(payload);
   }
-                 }
-    
+              }
+      
