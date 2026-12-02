@@ -183,19 +183,37 @@ export function drawEnemy(ctx, e, camX) {
   if (x < -32 || x > 288) return;
 
   if (e.kind === "SOLDIER") {
+    const step = Math.floor(performance.now() * 0.012) % 2;
+    ctx.fillStyle = "#090d16";
+    ctx.fillRect(x + 1, y, 10, 20);
     ctx.fillStyle = "#dc2626";
-    ctx.fillRect(x + 2, y, 8, 5); // red beret/helmet
-    ctx.fillStyle = "#f59e0b";
-    ctx.fillRect(x + 2, y + 5, 8, 5);
-    ctx.fillStyle = "#475569";
-    ctx.fillRect(x + 1, y + 10, 10, 10);
+    ctx.fillRect(x + 2, y + 1, 7, 4);
+    ctx.fillRect(x + 1, y + 5, 4, 5);
+    ctx.fillRect(x + 5, y + 5, 4, 5);
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(x + 3, y + 10, 6, 5);
+    ctx.fillStyle = "#f8fafc";
+    if (step === 0) {
+      ctx.fillRect(x + 2, y + 15, 3, 4);
+      ctx.fillRect(x + 7, y + 14, 3, 5);
+    } else {
+      ctx.fillRect(x + 1, y + 14, 3, 5);
+      ctx.fillRect(x + 6, y + 15, 4, 4);
+    }
   } else if (e.kind === "TURRET") {
-    ctx.fillStyle = "#64748b";
-    ctx.fillRect(x, y + 4, 16, 12);
-    ctx.fillStyle = "#ef4444";
-    ctx.fillRect(x + 4, y + 6, 8, 6);
     ctx.fillStyle = "#cbd5e1";
-    ctx.fillRect(x - 4, y + 8, 6, 3);
+    ctx.fillRect(x - 1, y - 1, 18, 18);
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(x + 1, y + 1, 14, 14);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(x, y, 2, 2);
+    ctx.fillRect(x + 14, y, 2, 2);
+    ctx.fillRect(x, y + 14, 2, 2);
+    ctx.fillRect(x + 14, y + 14, 2, 2);
+    ctx.fillStyle = e.flash > 0 ? "#ffffff" : "#ef4444";
+    ctx.fillRect(x + 5, y + 5, 5, 5);
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(x - 4, y + 8, 8, 3);
   } else if (e.kind === "CAPSULE") {
     ctx.fillStyle = "#ef4444";
     ctx.fillRect(x, y, 14, 8);
@@ -211,10 +229,29 @@ export function drawEnemy(ctx, e, camX) {
     ctx.font = "bold 9px monospace";
     ctx.fillText(e.weaponCode || "S", x + 3, y + 9);
   } else if (e.kind === "CORE") {
-    ctx.fillStyle = e.flash > 0 ? "#ffffff" : "#ef4444";
+    // Outer armored housing
+    ctx.fillStyle = "#94a3b8";
     ctx.fillRect(x, y, e.w, e.h);
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, e.w - 1, e.h - 1);
+
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(x + 4, y + 4, e.w - 8, e.h - 8);
+
+    // Corner rivets
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(x + 2, y + 2, 2, 2);
+    ctx.fillRect(x + e.w - 4, y + 2, 2, 2);
+    ctx.fillRect(x + 2, y + e.h - 4, 2, 2);
+    ctx.fillRect(x + e.w - 4, y + e.h - 4, 2, 2);
+
+    // Pulsing central reactor eye
+    const pulse = Math.sin(performance.now() * 0.01) > 0;
+    ctx.fillStyle = e.flash > 0 ? "#ffffff" : (pulse ? "#ef4444" : "#f97316");
+    ctx.fillRect(x + 8, y + 8, e.w - 16, e.h - 16);
     ctx.strokeStyle = "#fde047";
-    ctx.strokeRect(x + 2, y + 2, e.w - 4, e.h - 4);
+    ctx.strokeRect(x + 7.5, y + 7.5, e.w - 15, e.h - 15);
   }
 }
 
@@ -223,5 +260,4 @@ export function drawBullet(ctx, b, camX) {
   const y = Math.round(b.y);
   ctx.fillStyle = b.fromPlayer ? (b.color || "#fde047") : "#fb7185";
   ctx.fillRect(x - 2, y - 2, b.w || 5, b.h || 4);
-      }
-                          
+}
