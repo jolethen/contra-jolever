@@ -6,13 +6,14 @@ export function drawPlayer(ctx, p, camX) {
   const x = Math.round(p.x - camX);
   const y = Math.round(p.y);
   const dir = p.facing >= 0 ? 1 : -1;
+  const isP2 = p.palette === "RED" || p.slot === 2;
 
   const outline = "#090d16";
-  const headband = "#dc2626";
+  const headband = isP2 ? "#facc15" : "#dc2626";
   const skin = "#eab686";
   const skinShade = "#b87a4b";
-  const pants = "#1d4ed8";
-  const pantsLight = "#60a5fa";
+  const pants = isP2 ? "#dc2626" : "#1d4ed8";
+  const pantsLight = isP2 ? "#fca5a5" : "#60a5fa";
   const gunDark = "#334155";
   const gunLight = "#cbd5e1";
 
@@ -53,7 +54,7 @@ export function drawPlayer(ctx, p, camX) {
     ctx.fillStyle = pantsLight;
     ctx.fillRect(-8, 2, 3, 1);
 
-    // Torso, head & red headband forward
+    // Torso, head & headband forward
     ctx.fillStyle = outline;
     ctx.fillRect(0, 0, 10, 7);
     ctx.fillStyle = skin;
@@ -81,7 +82,7 @@ export function drawPlayer(ctx, p, camX) {
   const legLeftH = Math.max(4, Math.round(8 + stride));
   const legRightH = Math.max(4, Math.round(8 - stride));
 
-  // Back leg & front leg (blue pants + outline + highlight)
+  // Back leg & front leg (pants + outline + highlight)
   ctx.fillStyle = outline;
   ctx.fillRect(-5, 2, 4, legLeftH + 1);
   ctx.fillRect(1, 2, 4, legRightH + 1);
@@ -103,7 +104,7 @@ export function drawPlayer(ctx, p, camX) {
   ctx.fillRect(-4, -5, 2, 7);
   ctx.fillRect(-3, 0, 7, 2);
 
-  // Head + red headband & trailing tail
+  // Head + headband & trailing tail
   ctx.fillStyle = outline;
   ctx.fillRect(-5, -14, 10, 8);
   ctx.fillStyle = headband;
@@ -260,4 +261,5 @@ export function drawBullet(ctx, b, camX) {
   const y = Math.round(b.y);
   ctx.fillStyle = b.fromPlayer ? (b.color || "#fde047") : "#fb7185";
   ctx.fillRect(x - 2, y - 2, b.w || 5, b.h || 4);
-}
+    }
+    
