@@ -53,60 +53,134 @@ export function createLevel1() {
 }
 
 export function drawLevel1(ctx, level, time) {
-  // Deep night jungle sky
-  ctx.fillStyle = "#060d1a";
+  // Deep dark backdrop
+  ctx.fillStyle = "#05070a";
   ctx.fillRect(0, 0, 256, 240);
 
-  // Subtle parallax stars
-  ctx.fillStyle = "#94a3b8";
-  for (let i = 0; i < 24; i++) {
-    const starX = (((i * 43 - Math.floor(level.camX * 0.15)) % 256) + 256) % 256;
-    const starY = (i * 19) % 72;
-    ctx.fillRect(starX, starY, 1, 1);
+  // Ribbed dark tree trunks & top fern canopy along upper jungle
+  const trunkSpan = 16;
+  const trunkStart = Math.floor((level.camX * 0.5) / trunkSpan) * trunkSpan;
+  const trunkOffset = Math.round(level.camX * 0.5) - trunkStart;
+
+  for (let sx = -trunkOffset - trunkSpan; sx < 264; sx += trunkSpan) {
+    ctx.fillStyle = "#0b130e";
+    ctx.fillRect(sx, 24, 12, 82);
+    ctx.fillStyle = "#182b1d";
+    ctx.fillRect(sx + 2, 24, 2, 82);
+    ctx.fillRect(sx + 7, 24, 2, 82);
   }
 
-  // Midground jungle canopy & trunks
-  ctx.fillStyle = "#0f2922";
-  for (let i = 0; i < 16; i++) {
-    const bx = Math.round(i * 44 - ((level.camX * 0.35) % 44));
-    ctx.fillRect(bx, 68, 26, 148);
-    ctx.fillStyle = "#14382c";
-    ctx.fillRect(bx - 4, 58, 34, 14);
-    ctx.fillStyle = "#0f2922";
+  // Hanging top palm/fern fronds
+  const frondSpan = 16;
+  const frondStart = Math.floor((level.camX * 0.65) / frondSpan) * frondSpan;
+  const frondOffset = Math.round(level.camX * 0.65) - frondStart;
+
+  for (let sx = -frondOffset - frondSpan; sx < 268; sx += frondSpan) {
+    ctx.fillStyle = "#15803d";
+    ctx.fillRect(sx + 4, 0, 8, 12);
+    ctx.fillStyle = "#4ade80";
+    ctx.fillRect(sx + 1, 8, 4, 12);
+    ctx.fillRect(sx + 6, 10, 4, 14);
+    ctx.fillRect(sx + 11, 8, 4, 12);
+    ctx.fillStyle = "#bef264";
+    ctx.fillRect(sx + 2, 16, 2, 8);
+    ctx.fillRect(sx + 7, 18, 2, 10);
+    ctx.fillRect(sx + 12, 16, 2, 8);
   }
 
-  // Platforms (grass top cap + earthy base)
+  // Platforms (grass top cap + mossy olive boulder cliff face)
   for (const p of level.platforms) {
     const sx = Math.round(p.x - level.camX);
     if (sx + p.w < 0 || sx > 256) continue;
 
-    ctx.fillStyle = p.kind === "ground" ? "#15803d" : "#4ade80";
-    ctx.fillRect(sx, p.y, p.w, 5);
+    // Grass cap & hanging grass blades
+    ctx.fillStyle = "#22c55e";
+    ctx.fillRect(sx, p.y, p.w, 4);
+    ctx.fillStyle = "#84cc16";
+    ctx.fillRect(sx, p.y, p.w, 2);
 
-    ctx.fillStyle = "#5c3317";
-    ctx.fillRect(sx, p.y + 5, p.w, Math.max(0, p.h - 5));
+    ctx.fillStyle = "#16a34a";
+    for (let gx = 2; gx < p.w - 2; gx += 6) {
+      ctx.fillRect(sx + gx, p.y + 4, 2, 3 + ((gx + Math.round(p.x)) % 3));
+    }
 
-    ctx.fillStyle = "#3e220f";
-    for (let tx = 6; tx < p.w - 8; tx += 16) {
-      ctx.fillRect(sx + tx, p.y + 8, 6, 4);
+    // Rock cliff body below grass
+    const bodyY = p.y + 5;
+    const bodyH = Math.max(0, p.h - 5);
+    if (bodyH > 0) {
+      ctx.fillStyle = "#11180d";
+      ctx.fillRect(sx, bodyY, p.w, bodyH);
+
+      const blockW = 14;
+      const blockH = 12;
+      for (let by = 0; by < bodyH; by += blockH) {
+        const rowIndex = Math.floor(by / blockH);
+        const stagger = (rowIndex % 2) * 7;
+        for (let bx = -stagger; bx < p.w; bx += blockW) {
+          const rx = sx + bx + 1;
+          const ry = bodyY + by + 1;
+          const rw = Math.min(blockW - 2, sx + p.w - rx);
+          const rh = Math.min(blockH - 2, bodyY + bodyH - ry);
+          if (rw <= 0 || rh <= 0) continue;
+
+          ctx.fillStyle = "#4d5d1a";
+          ctx.fillRect(rx, ry, rw, rh);
+
+          if (rw >= 3 && rh >= 3) {
+            ctx.fillStyle = "#7c8b28";
+            ctx.fillRect(rx + 1, ry + 1, Math.max(1, rw - 3), Math.max(1, rh - 3));
+          }
+          if (rw >= 4 && rh >= 4) {
+            ctx.fillStyle = "#a3b636";
+            ctx.fillRect(rx + 2, ry + 1, Math.max(1, rw - 5), 2);
+          }
+        }
+      }
+    }
+
+    // Small jungle bushes along upper ridge
+    if (p.kind === "ledge" && p.y <= 150) {
+      for (let bx = 8; bx < p.w - 10; bx += 18) {
+        ctx.fillStyle = "#166534";
+        ctx.fillRect(sx + bx, p.y - 4, 10, 4);
+        ctx.fillStyle = "#65a30d";
+        ctx.fillRect(sx + bx + 2, p.y - 5, 6, 3);
+      }
     }
   }
 
   // Defense Wall structure near the end of Stage 1
   const wallX = Math.round(1415 - level.camX);
   if (wallX < 256 && wallX + 100 > 0) {
-    ctx.fillStyle = "#334155";
+    ctx.fillStyle = "#94a3b8";
     ctx.fillRect(wallX, 72, 92, 124);
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(wallX + 0.5, 72.5, 91, 123);
+
     ctx.fillStyle = "#1e293b";
-    ctx.fillRect(wallX + 8, 80, 76, 108);
-    ctx.fillStyle = "#475569";
-    ctx.fillRect(wallX + 16, 90, 60, 8);
+    ctx.fillRect(wallX + 6, 78, 80, 112);
+
+    // Corner rivets on wall frame
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(wallX + 2, 74, 2, 2);
+    ctx.fillRect(wallX + 88, 74, 2, 2);
+    ctx.fillRect(wallX + 2, 192, 2, 2);
+    ctx.fillRect(wallX + 88, 192, 2, 2);
   }
 
-  // Animated water hazard
-  const waveOffset = Math.round(Math.sin(time * 5) * 2);
-  ctx.fillStyle = "#0284c7";
-  ctx.fillRect(0, level.waterY + waveOffset, 256, 240 - level.waterY);
-  ctx.fillStyle = "#7dd3fc";
-  ctx.fillRect(0, level.waterY + waveOffset, 256, 2);
-}
+  // Animated water hazard with white foam ripples
+  const waveOffset = Math.round(Math.sin(time * 5) * 1.5);
+  const wy = level.waterY + waveOffset;
+  ctx.fillStyle = "#1d6fe8";
+  ctx.fillRect(0, wy, 256, 240 - wy);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, wy, 256, 2);
+  const foamShift = Math.round((time * 24) % 12);
+  for (let fx = -foamShift; fx < 256; fx += 12) {
+    ctx.fillRect(fx, wy + 2, 6, 1);
+    ctx.fillRect(fx + 3, wy + 6, 5, 1);
+  }
+    }
+        
