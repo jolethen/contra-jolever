@@ -36,26 +36,22 @@ function initPadMode() {
   const connectBtn = document.getElementById("connect-btn");
   setPadSlotBadge(null);
 
-  const client = new PadPeerClient((msg, ok) => {
-    if (statusEl) {
-      statusEl.textContent = msg;
-      statusEl.classList.toggle("connected", Boolean(ok));
-    }
-    if (!ok) {
-      setPadSlotBadge(null);
-    }
-  });
-
-  // If TVPeerHost sends a slot assignment message (e.g. { type: "slot", slot: 1 | 2 })
-  const origOnData = client.onData;
-  if (typeof origOnData === "function") {
-    client.onData = (data) => {
+  const client = new PadPeerClient(
+    (msg, ok) => {
+      if (statusEl) {
+        statusEl.textContent = msg;
+        statusEl.classList.toggle("connected", Boolean(ok));
+      }
+      if (!ok) {
+        setPadSlotBadge(null);
+      }
+    },
+    (data) => {
       if (data && data.type === "slot" && (data.slot === 1 || data.slot === 2)) {
         setPadSlotBadge(`P${data.slot}`);
       }
-      origOnData(data);
-    };
-  }
+    }
+  );
 
   const padUI = new PhoneControllerUI((state) => {
     client.sendState(state);
@@ -98,7 +94,8 @@ function createPlayerState(slot, x, y, palette) {
 
 function initTVMode() {
   const canvas = document.getElementById("game-canvas");
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas ? canvas.getContext("2d") : null;
+  if (!canvas || !ctx) return;
   ctx.imageSmoothingEnabled = false;
 
   const codeEl = document.getElementById("room-code");
@@ -135,6 +132,7 @@ function initTVMode() {
   let elapsed = 0;
   let level = createLevel1();
   let bullets = [];
+  let lastError = "";
 
   const p1 = createPlayerState(1, 40, 120, "BLUE");
   const p2 = createPlayerState(2, 24, 120, "RED");
@@ -332,6 +330,7 @@ function initTVMode() {
       syncModeUI();
     }
   );
+  if (codeEl) codeEl.textContent = host.code;
   host.init();
   syncModeUI();
 
@@ -386,7 +385,6 @@ function initTVMode() {
     } else if (gameState === "PLAYING") {
       const activePlayers = getActivePlayers();
 
-      // Update each active player independently
       for (const pl of activePlayers) {
         const inp = pl.slot === 2 ? inp2 : inp1;
         const prevB = pl.slot === 2 ? prevP2Buttons.b : prevP1Buttons.b;
@@ -401,14 +399,12 @@ function initTVMode() {
         } else {
           stepPlayerPhysics(pl, inp, dt, level, audio);
 
-          // Keep trailing player from walking off left edge of screen
           const minX = level.camX + 4;
           if (pl.x < minX) {
             pl.x = minX;
             if (pl.vx < 0) pl.vx = 0;
           }
 
-          // Firing
           const autofire = pl.weapon === "MACHINE" || pl.rapid;
           const shouldFire = autofire ? inp.b : (inp.b && !prevB);
           if (shouldFire && pl.fireCooldown <= 0) {
@@ -418,7 +414,6 @@ function initTVMode() {
         }
       }
 
-      // Camera forward scroll based on lead alive player (locks at Defense Wall arena)
       const alivePlayers = activePlayers.filter((pl) => !pl.dead && pl.lives > 0);
       if (alivePlayers.length > 0) {
         const leadX = Math.max(...alivePlayers.map((pl) => pl.x));
@@ -430,7 +425,6 @@ function initTVMode() {
         }
       }
 
-      // Update enemies & capsules
       for (let i = level.enemies.length - 1; i >= 0; i--) {
         const e = level.enemies[i];
         if (e.flash > 0) e.flash = Math.max(0, e.flash - dt);
@@ -511,7 +505,6 @@ function initTVMode() {
         }
       }
 
-      // Update bullets & collisions
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
         b.x += b.vx * dt;
@@ -585,6 +578,14 @@ function initTVMode() {
     ctx.imageSmoothingEnabled = false;
     drawLevel1(ctx, level, elapsed);
 
+    if (lastError) {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.85)";
+      ctx.fillRect(8, 8, 240, 28);
+      ctx.fillStyle = "#f87171";
+      ctx.font = "8px monospace";
+      ctx.fillText(lastError.slice(0, 38), 12, 20);
+    }
+
     if (gameState === "TITLE") {
       ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
       ctx.fillRect(16, 36, 224, 174);
@@ -635,7 +636,6 @@ function initTVMode() {
       }
     }
 
-    // Top-left NES HUD
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 9px monospace";
     if (playerCountMode === 1) {
@@ -648,7 +648,6 @@ function initTVMode() {
       ctx.fillText(`2P:${p2.lives} [${p2.weapon.slice(0, 1)}${p2.rapid ? "R" : ""}]`, 84, 28);
     }
 
-    // Core HP bar when at the Defense Wall arena or once damaged
     const core = level.enemies.find((e) => e.kind === "CORE");
     const maxCoreHp = core?.maxHp || 32;
     if (core && (level.bossLocked || core.hp < maxCoreHp)) {
@@ -681,4 +680,10 @@ function initTVMode() {
       ctx.textBaseline = "top";
       ctx.fillStyle = "#ef4444";
       ctx.font = "bold 18px monospace";
-      ctx.
+      ctx.fillText("GAME OVER", 128, 96);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "10px monospace";
+      ctx.fillText("PRESS START TO RETRY", 128, 124);
+      ctx.restore();
+    } else if (gameState === "VICTORY") {
+      ctx.fillStyl
