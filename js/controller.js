@@ -115,20 +115,17 @@ export class PhoneControllerUI {
     this._clearDpad();
     if (dist < 14) return;
 
-    const angle = (Math.atan2(dy, dx) * 180) / Math.PI; // -180..180
-    const right = angle >= -22.5 && angle < 22.5;
-    const downRight = angle >= 22.5 && angle < 67.5;
-    const down = angle >= 67.5 && angle < 112.5;
-    const downLeft = angle >= 112.5 && angle < 157.5;
-    const left = angle >= 157.5 || angle < -157.5;
-    const upLeft = angle >= -157.5 && angle < -112.5;
-    const up = angle >= -112.5 && angle < -67.5;
-    const upRight = angle >= -67.5 && angle < -22.5;
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
 
-    this.state.right = right || downRight || upRight;
-    this.state.left = left || downLeft || upLeft;
-    this.state.down = down || downRight || downLeft;
-    this.state.up = up || upLeft || upRight;
+    // Strictly one axis at a time unless you explicitly switch directions
+    if (absX >= absY) {
+      this.state.right = dx > 0;
+      this.state.left = dx < 0;
+    } else {
+      this.state.down = dy > 0;
+      this.state.up = dy < 0;
+    }
   }
 
   _clearDpad() {
