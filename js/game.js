@@ -115,11 +115,14 @@ function initTVMode() {
       return;
     }
     if (level.scrollMode === "VERTICAL") {
+      const waterGuard = (level.waterY || 1170) - 24;
       p.x = Math.max(24, Math.min(216, 96 + (p.slot === 2 ? 28 : 0)));
-      p.y = (level.camY || 0) + 160; p.invulnTimer = 3.0;
+      p.y = Math.min(waterGuard, (level.camY || 0) + 160);
+      p.invulnTimer = 3.0;
     } else {
       p.x = Math.max(24, level.camX + 28 + (p.slot === 2 ? 14 : 0));
-      p.y = 40; p.invulnTimer = 2.5;
+      p.y = 40;
+      p.invulnTimer = 2.5;
     }
     Object.assign(p, { vx: 0, vy: 0, prone: false, inAir: true, weapon: "RIFLE", rapid: false, dead: false, deathTimer: 0 });
     audio.startBgm();
@@ -215,7 +218,7 @@ function initTVMode() {
       if (alive.length) {
         if (isVertical) {
           level.camY = Math.max(0, Math.min(camY, Math.min(...alive.map((pl) => pl.y)) - 120));
-          if (level.camY <= 12) level.bossLocked = true;
+          if (level.camY <= 120) level.bossLocked = true;
         } else {
           level.camX = Math.min(Math.max(0, level.width - 256), Math.max(level.camX, Math.max(...alive.map((pl) => pl.x)) - 96));
           if (level.width > 256 && level.camX >= level.width - 256) level.bossLocked = true;
@@ -240,7 +243,8 @@ function initTVMode() {
             const t = nearestAlivePlayer(e.x, e.y);
             bullets.push({ x: e.x, y: e.y + 8, vx: (t.x < e.x ? -1 : 1) * 68, vy: 0, w: 4, h: 4, fromPlayer: false, life: 2.5 });
           }
-          if (alive.some((pl) => rectsOverlap(pl, e))) killPlayer(alive.find((pl) => rectsOverlap(pl, e)), audio);
+          const hitSoldierPlayer = alive.find((pl) => rectsOverlap(pl, e));
+          if (hitSoldierPlayer) killPlayer(hitSoldierPlayer, audio);
         } else if ((e.kind === "TURRET" || e.kind === "CORE") && (isVertical ? e.y > curCamY - 20 && e.y < curCamY + 250 : e.x < level.camX + 260)) {
           if ((e.shootTimer -= dt) <= 0) {
             e.shootTimer = e.kind === "CORE" ? 2.1 : 2.0;
@@ -263,14 +267,22 @@ function initTVMode() {
             if (e.hp <= 0) {
               audio.explosion();
               if (e.kind === "CAPSULE") level.enemies.push({ kind: "POWERUP", weaponCode: e.weaponCode, x: e.x, y: e.y, vy: -55, w: 12, h: 12, hp: 1 });
-              if (e.kind === "CORE") { level.bossDefeated = true; level.enemies.splice(j, 1); bullets.splice(i, 1); advanceToNextStage(); return; }
+              if (e.kind === "CORE") {
+                level.bossDefeated = true;
+                level.enemies.splice(j, 1);
+                bullets.splice(i, 1);
+                advanceToNextStage();
+                i = -1;
+                break;
+              }
               level.enemies.splice(j, 1);
             } else audio.hit();
             break;
           }
-          if (hit) bullets.splice(i, 1);
-        } else if (alive.some((pl) => rectsOverlap(b, pl))) {
-          killPlayer(alive.find((pl) => rectsOverlap(b, pl)), audio); bullets.splice(i, 1);
+          if (i >= 0 && hit) bullets.splice(i, 1);
+        } else {
+          const hitEnemyPlayer = alive.find((pl) => rectsOverlap(b, pl));
+          if (hitEnemyPlayer) { killPlayer(hitEnemyPlayer, audio); bullets.splice(i, 1); }
         }
       }
     }
@@ -300,9 +312,10 @@ function initTVMode() {
       ctx.fillStyle = "#4ade80"; ctx.font = "bold 10px monospace"; ctx.fillText(level.name || "", 128, 104);
       ctx.fillStyle = "#ffffff"; ctx.font = "9px monospace"; ctx.fillText(playerCountMode === 2 ? `1P:${p1.lives}  2P:${p2.lives}` : `LIVES:${p1.lives}`, 128, 136); ctx.restore(); return;
     }
-    for (const e of level.enemies) drawEnemy(ctx, e, level.camX, level.camY || 0);
-    for (const b of bullets) drawBullet(ctx, b, level.camX, level.camY || 0);
-    for (const pl of getActivePlayers()) if (pl.lives > 0 || !pl.dead) drawPlayer(ctx, pl, level.camX, level.camY || 0);
+    const camY = level.camY || 0;
+    for (const e of level.enemies) drawEnemy(ctx, e, level.camX, camY);
+    for (const b of bullets) drawBullet(ctx, b, level.camX, camY);
+    for (const pl of getActivePlayers()) if (pl.lives > 0 || !pl.dead) drawPlayer(ctx, pl, level.camX, camY);
     ctx.font = "bold 9px monospace";
     if (playerCountMode === 1) { ctx.fillStyle = "#ffffff"; ctx.fillText(`STG${stageIndex} L:${p1.lives}`, 8, 28); ctx.fillText(`WPN:${p1.weapon}${p1.rapid ? "+R" : ""}`, 84, 28); }
     else { ctx.fillStyle = "#60a5fa"; ctx.fillText(`1P:${p1.lives} [${p1.weapon[0]}${p1.rapid ? "R" : ""}]`, 8, 28); ctx.fillStyle = "#f87171"; ctx.fillText(`2P:${p2.lives} [${p2.weapon[0]}${p2.rapid ? "R" : ""}]`, 84, 28); }
