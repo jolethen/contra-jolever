@@ -59,6 +59,8 @@ export class PhoneControllerUI {
     this.onStateChange = onStateChange;
     this.state = createEmptyInput();
     this.dpadZone = document.getElementById("dpad-zone");
+    this.dpadPointerId = null;
+    this.buttonPointers = new Map(); // pointerId -> btnName
     this.arms = {
       up: document.querySelector(".dpad-up"),
       down: document.querySelector(".dpad-down"),
@@ -114,7 +116,6 @@ export class PhoneControllerUI {
     if (dist < 14) return;
 
     const angle = (Math.atan2(dy, dx) * 180) / Math.PI; // -180..180
-    // 8-way sectors (45 deg each)
     const right = angle >= -22.5 && angle < 22.5;
     const downRight = angle >= 22.5 && angle < 67.5;
     const down = angle >= 67.5 && angle < 112.5;
@@ -137,16 +138,19 @@ export class PhoneControllerUI {
     this.state.right = false;
   }
 
+  _resetAllInputs() {
+    this.dpadPointerId = null;
+    this.buttonPointers.clear();
+    this.state = createEmptyInput();
+    this._emit();
+  }
+
   _bindFullscreen() {
     if (!this.fsBtn) return;
     this.fsBtn.addEventListener("click", (e) => {
       e.preventDefault();
       togglePadFullscreen();
     });
-    this.fsBtn.addEventListener("touchend", (e) => {
-      e.preventDefault();
-      togglePadFullscreen();
-    }, { passive: false });
 
     const onFsChange = () => {
       const active = Boolean(
@@ -161,62 +165,75 @@ export class PhoneControllerUI {
 
   _bindEvents() {
     if (this.dpadZone) {
-      this.dpadZone.addEventListener("touchstart", (e) => {
+      this.dpadZone.style.touchAction = "none";
+
+      this.dpadZone.addEventListener("pointerdown", (e) => {
+        if (this.dpadPointerId !== null) return;
         e.preventDefault();
-        const t = e.changedTouches[0];
-        if (t) {
-          this._updateDpadFromPoint(t.clientX, t.clientY);
-          this._emit();
-        }
-      }, { passive: false });
+        this.dpadPointerId = e.pointerId;
+        this.dpadZone.setPointerCapture?.(e.pointerId);
+        this._updateDpadFromPoint(e.clientX, e.clientY);
+        this._emit();
+      });
 
-      this.dpadZone.addEventListener("touchmove", (e) => {
+      this.dpadZone.addEventListener("pointermove", (e) => {
+        if (e.pointerId !== this.dpadPointerId) return;
         e.preventDefault();
-        const t = e.changedTouches[0];
-        if (t) {
-          this._updateDpadFromPoint(t.clientX, t.clientY);
-          this._emit();
-        }
-      }, { passive: false });
+        this._updateDpadFromPoint(e.clientX, e.clientY);
+        this._emit();
+      });
 
-      const endTouch = (e) => {
+      const releaseDpad = (e) => {
+        if (e.pointerId !== this.dpadPointerId) return;
         e.preventDefault();
-        if (e.touches.length === 0) {
-          this._clearDpad();
-          this._emit();
-        }
-      };
-
-      this.dpadZone.addEventListener("touchend", endTouch, { passive: false });
-      this.dpadZone.addEventListener("touchcancel", endTouch, { passive: false });
-    }
-
-    for (const el of this.actionBtns) {
-      const btn = el.dataset.btn;
-      const setBtn = (pressed) => {
-        this.state[btn] = pressed;
+        this.dpadPointerId = null;
+        this._clearDpad();
         this._emit();
       };
 
-      el.addEventListener("touchstart", (e) => {
-        e.preventDefault();
-        setBtn(true);
-      }, { passive: false });
-
-      el.addEventListener("touchend", (e) => {
-        e.preventDefault();
-        setBtn(false);
-      }, { passive: false });
-
-      el.addEventListener("touchcancel", (e) => {
-        e.preventDefault();
-        setBtn(false);
-      }, { passive: false });
-
-      el.addEventListener("mousedown", () => setBtn(true));
-      el.addEventListener("mouseup", () => setBtn(false));
-      el.addEventListener("mouseleave", () => setBtn(false));
+      this.dpadZone.addEventListener("pointerup", releaseDpad);
+      this.dpadZone.addEventListener("pointercancel", releaseDpad);
+      this.dpadZone.addEventListener("lostpointercapture", releaseDpad);
     }
+
+    const rebuildActionButtons = () => {
+      const active = new Set(this.buttonPointers.values());
+      for (const el of this.actionBtns) {
+        const key = el.dataset.btn;
+        if (key) this.state[key] = active.has(key);
+      }
+    };
+
+    for (const el of this.actionBtns) {
+      const btn = el.dataset.btn;
+      if (!btn) continue;
+      el.style.touchAction = "none";
+
+      el.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        this.buttonPointers.set(e.pointerId, btn);
+        el.setPointerCapture?.(e.pointerId);
+        rebuildActionButtons();
+        this._emit();
+      });
+
+      const releaseBtn = (e) => {
+        if (!this.buttonPointers.has(e.pointerId)) return;
+        e.preventDefault();
+        this.buttonPointers.delete(e.pointerId);
+        rebuildActionButtons();
+        this._emit();
+      };
+
+      el.addEventListener("pointerup", releaseBtn);
+      el.addEventListener("pointercancel", releaseBtn);
+      el.addEventListener("lostpointercapture", releaseBtn);
+    }
+
+    window.addEventListener("blur", () => this._resetAllInputs());
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) this._resetAllInputs();
+    });
   }
 }
 
@@ -225,6 +242,9 @@ export class KeyboardInput {
     this.state = createEmptyInput();
     window.addEventListener("keydown", (e) => this._onKey(e, true));
     window.addEventListener("keyup", (e) => this._onKey(e, false));
+    window.addEventListener("blur", () => {
+      this.state = createEmptyInput();
+    });
   }
 
   _onKey(e, pressed) {
@@ -267,5 +287,4 @@ export class KeyboardInput {
     }
     if (mapped) e.preventDefault();
   }
-      }
-      
+}
