@@ -36,9 +36,9 @@ export function createLevel1() {
     { id: 14, kind: "SOLDIER", x: 1140, y: 176, vx: -32, w: 12, h: 20, hp: 1, shootTimer: 1.3 },
 
     // Defense Wall turrets & central core
-    { id: 20, kind: "TURRET", x: 1420, y: 152, w: 16, h: 16, hp: 8, shootTimer: 1.3, flash: 0 },
-    { id: 21, kind: "TURRET", x: 1420, y: 106, w: 16, h: 16, hp: 8, shootTimer: 1.7, flash: 0 },
-    { id: 22, kind: "CORE", x: 1470, y: 132, w: 28, h: 28, hp: 32, shootTimer: 2.0, flash: 0 }
+    { id: 20, kind: "TURRET", x: 1420, y: 152, w: 16, h: 16, hp: 3, shootTimer: 2.0, flash: 0 },
+    { id: 21, kind: "TURRET", x: 1420, y: 106, w: 16, h: 16, hp: 3, shootTimer: 2.0, flash: 0 },
+    { id: 22, kind: "CORE", x: 1470, y: 132, w: 28, h: 28, hp: 16, shootTimer: 2.5, flash: 0 }
   ];
 
   return {
