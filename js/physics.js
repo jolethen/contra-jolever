@@ -50,12 +50,23 @@ export function stepPlayerPhysics(player, input, dt, level, audio) {
   const pressingLeft = Boolean(input.left);
   const pressingRight = Boolean(input.right);
   const pressingDown = Boolean(input.down);
-  const jumpJustPressed = Boolean(input.a) && !Boolean(player.prevA);
-  const dropThrough = pressingDown && jumpJustPressed && !player.inAir;
+  const pressingJump = Boolean(input.a);
+  const pressingFire = Boolean(input.b);
+  const jumpJustPressed = pressingJump && !Boolean(player.prevA);
+
+  const standingOnLedge = !player.inAir && level.platforms.some((plat) => {
+    if (plat.kind !== "ledge") return false;
+    const withinX = player.x + player.w > plat.x + 2 && player.x < plat.x + plat.w - 2;
+    const onTop = Math.abs((player.y + player.h) - plat.y) <= 2;
+    return withinX && onTop;
+  });
+
+  // Require down + fresh jump on a ledge (and not holding B) to drop through
+  const dropThrough = pressingDown && jumpJustPressed && standingOnLedge && !pressingFire;
 
   const prevH = player.h || 20;
 
-  if (!player.inAir && pressingDown && !pressingLeft && !pressingRight) {
+  if (!player.inAir && pressingDown && !pressingLeft && !pressingRight && !dropThrough) {
     player.prone = true;
     player.vx = 0;
     player.moving = false;
@@ -114,8 +125,9 @@ export function stepPlayerPhysics(player, input, dt, level, audio) {
   const nextBottom = player.y + player.h;
 
   let landed = false;
-  if (player.vy >= 0 && player.dropTimer <= 0) {
+  if (player.vy >= 0) {
     for (const plat of level.platforms) {
+      if (player.dropTimer > 0 && plat.kind === "ledge") continue;
       const withinX = player.x + player.w > plat.x + 2 && player.x < plat.x + plat.w - 2;
       if (withinX && prevBottom <= plat.y + 4 && nextBottom >= plat.y) {
         player.y = plat.y - player.h;
@@ -127,6 +139,7 @@ export function stepPlayerPhysics(player, input, dt, level, audio) {
   }
 
   player.inAir = !landed;
+  player.prevA = pressingJump;
   player.animTimer += dt;
   player.aimDir = resolveAim(input, player.facing, player.prone, player.inAir);
 
