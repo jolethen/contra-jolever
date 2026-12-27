@@ -10,7 +10,7 @@ export function createLevel1() {
     { x: 48, y: 176 }
   ];
 
-  // Timber-and-steel bridge spans that collapse sequentially when triggered
+  // Standalone timber-and-steel bridge span over open water (does not chain into a mid island)
   const bridges = [
     {
       id: "bridge_a",
@@ -27,77 +27,52 @@ export function createLevel1() {
         collapsed: false,
         blastTimer: 0
       }))
-    },
-    {
-      id: "bridge_b",
-      x: 560,
-      y: 184,
-      segW: 28,
-      segCount: 4,
-      h: 12,
-      triggered: false,
-      elapsed: 0,
-      stepDelay: 0.2,
-      segments: Array.from({ length: 4 }, (_, idx) => ({
-        index: idx,
-        collapsed: false,
-        blastTimer: 0
-      }))
     }
   ];
 
   const platforms = [
-    // Exploding Bridges approach & deck spans
+    // Starting jungle bank & ledges
     { x: 0, y: 196, w: 340, h: 44, kind: "ground" },
     { x: 110, y: 152, w: 120, h: 10, kind: "ledge" },
     { x: 245, y: 132, w: 86, h: 10, kind: "ledge" },
 
-    // Bridge A segments (non-lethal collapse -> drops to waterY)
+    // Detached Bridge A segments (non-lethal collapse -> drops to waterY)
     { x: 340, y: 192, w: 28, h: 12, kind: "bridge", bridgeId: "bridge_a", segIndex: 0 },
     { x: 368, y: 192, w: 28, h: 12, kind: "bridge", bridgeId: "bridge_a", segIndex: 1 },
     { x: 396, y: 192, w: 28, h: 12, kind: "bridge", bridgeId: "bridge_a", segIndex: 2 },
     { x: 424, y: 192, w: 28, h: 12, kind: "bridge", bridgeId: "bridge_a", segIndex: 3 },
 
-    // Mid-river island
-    { x: 468, y: 188, w: 92, h: 28, kind: "ground" },
-
-    // Bridge B segments
-    { x: 560, y: 184, w: 28, h: 12, kind: "bridge", bridgeId: "bridge_b", segIndex: 0 },
-    { x: 588, y: 184, w: 28, h: 12, kind: "bridge", bridgeId: "bridge_b", segIndex: 1 },
-    { x: 616, y: 184, w: 28, h: 12, kind: "bridge", bridgeId: "bridge_b", segIndex: 2 },
-    { x: 644, y: 184, w: 28, h: 12, kind: "bridge", bridgeId: "bridge_b", segIndex: 3 },
-
-    // Upper Cliff & Turret Approach (stepped jungle ledges)
+    // Upper Cliff & Turret Approach (after open river gap from 452 -> 696)
     { x: 696, y: 196, w: 660, h: 44, kind: "ground" },
     { x: 750, y: 156, w: 112, h: 10, kind: "ledge" },
     { x: 895, y: 132, w: 124, h: 10, kind: "ledge" },
     { x: 1055, y: 114, w: 120, h: 10, kind: "ledge" },
     { x: 1205, y: 144, w: 118, h: 10, kind: "ledge" },
 
-    // Defense Wall base apron
+    // Castle forecourt & Defense Wall base
     { x: 1356, y: 196, w: 324, h: 44, kind: "ground" }
   ];
 
   const enemies = [
-    // Weapon capsules along bridges & cliff approach
+    // Weapon capsules along the run
     { id: 1, kind: "CAPSULE", weaponCode: "S", x: 265, y: 86, baseY: 86, phase: 0, w: 14, h: 8, hp: 1 },
-    { id: 2, kind: "CAPSULE", weaponCode: "M", x: 510, y: 80, baseY: 80, phase: 1.4, w: 14, h: 8, hp: 1 },
+    { id: 2, kind: "CAPSULE", weaponCode: "M", x: 520, y: 86, baseY: 86, phase: 1.4, w: 14, h: 8, hp: 1 },
     { id: 3, kind: "CAPSULE", weaponCode: "L", x: 940, y: 82, baseY: 82, phase: 2.2, w: 14, h: 8, hp: 1 },
     { id: 4, kind: "CAPSULE", weaponCode: "R", x: 1240, y: 88, baseY: 88, phase: 0.9, w: 14, h: 8, hp: 1 },
 
-    // Jungle foot soldiers & pop-up threats
+    // Jungle foot soldiers & cliff/pop-up threats
     { id: 10, kind: "SOLDIER", x: 240, y: 176, vx: -26, w: 12, h: 20, hp: 1, shootTimer: 1.5 },
     { id: 11, kind: "SOLDIER", x: 790, y: 136, vx: -24, w: 12, h: 20, hp: 1, shootTimer: 1.6 },
     { id: 12, kind: "SOLDIER", x: 1090, y: 94, vx: -26, w: 12, h: 20, hp: 1, shootTimer: 1.4 },
     { id: 13, kind: "TURRET", x: 860, y: 180, w: 16, h: 16, hp: 4, shootTimer: 1.9, flash: 0, role: "CLIFF_CANNON" },
     { id: 14, kind: "TURRET", x: 1165, y: 180, w: 16, h: 16, hp: 4, shootTimer: 2.0, flash: 0, role: "POPUP_THREAT" },
 
-    // Defense Wall landmarks: Rotating Guns, Ledders, 2 Destroi cannons, central CORE
+    // Castle Defense Wall: Rotating Gun, Ledders, 2 Destroi cannons, central CORE
     { id: 20, kind: "TURRET", x: 1396, y: 180, w: 16, h: 16, hp: 5, shootTimer: 1.8, flash: 0, role: "ROTATING_GUN" },
-    { id: 21, kind: "TURRET", x: 1412, y: 86, w: 16, h: 16, hp: 5, shootTimer: 2.1, flash: 0, role: "LEDGER_GUARD" },
-    { id: 22, kind: "TURRET", x: 1466, y: 86, w: 16, h: 16, hp: 5, shootTimer: 2.2, flash: 0, role: "LEDGER_GUARD" },
-    { id: 23, kind: "TURRET", x: 1422, y: 126, w: 16, h: 16, hp: 6, shootTimer: 1.9, flash: 0, role: "DESTROI_CANNON" },
-    { id: 24, kind: "TURRET", x: 1422, y: 162, w: 16, h: 16, hp: 6, shootTimer: 2.0, flash: 0, role: "DESTROI_CANNON" },
+    { id: 21, kind: "TURRET", x: 1414, y: 74, w: 16, h: 16, hp: 5, shootTimer: 2.1, flash: 0, role: "LEDGER_GUARD" },
+    { id: 22, kind: "TURRET", x: 1484, y: 74, w: 16, h: 16, hp: 5, shootTimer: 2.2, flash: 0, role: "LEDGER_GUARD" },
+    { id: 23, kind: "TURRET", x: 1424, y: 126, w: 16, h: 16, hp: 6, shootTimer: 1.9, flash: 0, role: "DESTROI_CANNON" },
+    { id: 24, kind: "TURRET", x: 1424, y: 162, w: 16, h: 16, hp: 6, shootTimer: 2.0, flash: 0, role: "DESTROI_CANNON" },
     { id: 25, kind: "CORE", x: 1476, y: 164, w: 28, h: 28, hp: 20, shootTimer: 2.3, flash: 0, role: "DEFENSE_CORE" }
   ];
 
@@ -188,7 +163,7 @@ export function drawLevel1(ctx, level, time) {
     ctx.fillRect(sx + 12, 16, 2, 8);
   }
 
-  // Platforms & timber-and-steel bridges
+  // Platforms & detached timber-and-steel bridge
   for (const p of level.platforms) {
     const sx = Math.round(p.x - camX);
     if (sx + p.w < 0 || sx > 256) continue;
@@ -268,28 +243,47 @@ export function drawLevel1(ctx, level, time) {
     }
   }
 
-  // Defense Wall armored bunker facade
-  const wallX = Math.round(1408 - camX);
-  if (wallX < 256 && wallX + 116 > 0) {
-    ctx.fillStyle = "#94a3b8";
-    ctx.fillRect(wallX, 74, 106, 122);
-    ctx.strokeStyle = "#0f172a";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(wallX + 0.5, 74.5, 105, 121);
-
-    ctx.fillStyle = "#1e293b";
-    ctx.fillRect(wallX + 6, 80, 94, 110);
-
-    // Upper Ledder ledge trim
+  // Castle fortress housing the final turrets & core
+  const castleX = Math.round(1396 - camX);
+  if (castleX < 256 && castleX + 148 > 0) {
+    // Left & right flanking towers
     ctx.fillStyle = "#475569";
-    ctx.fillRect(wallX + 2, 104, 102, 4);
+    ctx.fillRect(castleX, 58, 22, 138);
+    ctx.fillRect(castleX + 114, 58, 22, 138);
+
+    // Main keep wall
+    ctx.fillStyle = "#64748b";
+    ctx.fillRect(castleX + 18, 76, 100, 120);
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(castleX + 24, 84, 88, 108);
+
+    // Crenellations / battlements across towers & keep
+    ctx.fillStyle = "#94a3b8";
+    for (let tx = castleX; tx < castleX + 136; tx += 12) {
+      ctx.fillRect(tx, 50, 7, 8);
+    }
+
+    // Stone masonry joints
+    ctx.fillStyle = "#334155";
+    for (let ry = 88; ry < 188; ry += 14) {
+      ctx.fillRect(castleX + 24, ry, 88, 2);
+    }
+
+    // Upper Ledder parapet trim & recessed core arch
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(castleX + 18, 102, 100, 4);
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(castleX + 74, 152, 38, 44);
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(castleX + 74.5, 152.5, 37, 43);
 
     // Corner rivets
     ctx.fillStyle = "#e2e8f0";
-    ctx.fillRect(wallX + 2, 76, 2, 2);
-    ctx.fillRect(wallX + 102, 76, 2, 2);
-    ctx.fillRect(wallX + 2, 192, 2, 2);
-    ctx.fillRect(wallX + 102, 192, 2, 2);
+    ctx.fillRect(castleX + 3, 62, 2, 2);
+    ctx.fillRect(castleX + 131, 62, 2, 2);
+    ctx.fillRect(castleX + 3, 191, 2, 2);
+    ctx.fillRect(castleX + 131, 191, 2, 2);
   }
 
   // Animated water hazard with white foam ripples
