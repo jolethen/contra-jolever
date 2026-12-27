@@ -1,66 +1,166 @@
 export function createLevel1() {
-  const width = 1600;
+  const width = 1680;
+  const height = 240;
   const waterY = 216;
   const camX = 0;
+  const camY = 0;
+
+  const spawns = [
+    { x: 28, y: 176 },
+    { x: 48, y: 176 }
+  ];
+
+  // Timber-and-steel bridge spans that collapse sequentially when triggered
+  const bridges = [
+    {
+      id: "bridge_a",
+      x: 340,
+      y: 192,
+      segW: 28,
+      segCount: 4,
+      h: 12,
+      triggered: false,
+      elapsed: 0,
+      stepDelay: 0.22,
+      segments: Array.from({ length: 4 }, (_, idx) => ({
+        index: idx,
+        collapsed: false,
+        blastTimer: 0
+      }))
+    },
+    {
+      id: "bridge_b",
+      x: 560,
+      y: 184,
+      segW: 28,
+      segCount: 4,
+      h: 12,
+      triggered: false,
+      elapsed: 0,
+      stepDelay: 0.2,
+      segments: Array.from({ length: 4 }, (_, idx) => ({
+        index: idx,
+        collapsed: false,
+        blastTimer: 0
+      }))
+    }
+  ];
 
   const platforms = [
-    // Starting upper ridge & lower jungle floor
-    { x: 0, y: 150, w: 220, h: 16, kind: "ledge" },
-    { x: 0, y: 196, w: 520, h: 44, kind: "ground" },
-    { x: 240, y: 144, w: 120, h: 10, kind: "ledge" },
-    { x: 400, y: 124, w: 130, h: 10, kind: "ledge" },
+    // Exploding Bridges approach & deck spans
+    { x: 0, y: 196, w: 340, h: 44, kind: "ground" },
+    { x: 110, y: 152, w: 120, h: 10, kind: "ledge" },
+    { x: 245, y: 132, w: 86, h: 10, kind: "ledge" },
 
-    // Mid-jungle islands over water
-    { x: 560, y: 188, w: 140, h: 20, kind: "ground" },
-    { x: 610, y: 136, w: 110, h: 10, kind: "ledge" },
-    { x: 750, y: 176, w: 160, h: 24, kind: "ground" },
+    // Bridge A segments (non-lethal collapse -> drops to waterY)
+    { x: 340, y: 192, w: 28, h: 12, kind: "bridge", bridgeId: "bridge_a", segIndex: 0 },
+    { x: 368, y: 192, w: 28, h: 12, kind: "bridge", bridgeId: "bridge_a", segIndex: 1 },
+    { x: 396, y: 192, w: 28, h: 12, kind: "bridge", bridgeId: "bridge_a", segIndex: 2 },
+    { x: 424, y: 192, w: 28, h: 12, kind: "bridge", bridgeId: "bridge_a", segIndex: 3 },
 
-    // Approach to Defense Wall base
-    { x: 960, y: 196, w: 640, h: 44, kind: "ground" },
-    { x: 1080, y: 148, w: 120, h: 10, kind: "ledge" },
-    { x: 1240, y: 122, w: 110, h: 10, kind: "ledge" }
+    // Mid-river island
+    { x: 468, y: 188, w: 92, h: 28, kind: "ground" },
+
+    // Bridge B segments
+    { x: 560, y: 184, w: 28, h: 12, kind: "bridge", bridgeId: "bridge_b", segIndex: 0 },
+    { x: 588, y: 184, w: 28, h: 12, kind: "bridge", bridgeId: "bridge_b", segIndex: 1 },
+    { x: 616, y: 184, w: 28, h: 12, kind: "bridge", bridgeId: "bridge_b", segIndex: 2 },
+    { x: 644, y: 184, w: 28, h: 12, kind: "bridge", bridgeId: "bridge_b", segIndex: 3 },
+
+    // Upper Cliff & Turret Approach (stepped jungle ledges)
+    { x: 696, y: 196, w: 660, h: 44, kind: "ground" },
+    { x: 750, y: 156, w: 112, h: 10, kind: "ledge" },
+    { x: 895, y: 132, w: 124, h: 10, kind: "ledge" },
+    { x: 1055, y: 114, w: 120, h: 10, kind: "ledge" },
+    { x: 1205, y: 144, w: 118, h: 10, kind: "ledge" },
+
+    // Defense Wall base apron
+    { x: 1356, y: 196, w: 324, h: 44, kind: "ground" }
   ];
 
   const enemies = [
-    // Flying weapon capsules
-    { id: 1, kind: "CAPSULE", weaponCode: "S", x: 310, y: 84, baseY: 84, phase: 0, w: 14, h: 8, hp: 1 },
-    { id: 2, kind: "CAPSULE", weaponCode: "M", x: 650, y: 76, baseY: 76, phase: 1.5, w: 14, h: 8, hp: 1 },
-    { id: 3, kind: "CAPSULE", weaponCode: "L", x: 1030, y: 88, baseY: 88, phase: 2.4, w: 14, h: 8, hp: 1 },
-    { id: 4, kind: "CAPSULE", weaponCode: "R", x: 1260, y: 74, baseY: 74, phase: 0.8, w: 14, h: 8, hp: 1 },
+    // Weapon capsules along bridges & cliff approach
+    { id: 1, kind: "CAPSULE", weaponCode: "S", x: 265, y: 86, baseY: 86, phase: 0, w: 14, h: 8, hp: 1 },
+    { id: 2, kind: "CAPSULE", weaponCode: "M", x: 510, y: 80, baseY: 80, phase: 1.4, w: 14, h: 8, hp: 1 },
+    { id: 3, kind: "CAPSULE", weaponCode: "L", x: 940, y: 82, baseY: 82, phase: 2.2, w: 14, h: 8, hp: 1 },
+    { id: 4, kind: "CAPSULE", weaponCode: "R", x: 1240, y: 88, baseY: 88, phase: 0.9, w: 14, h: 8, hp: 1 },
 
-    // Jungle foot soldiers
-    { id: 10, kind: "SOLDIER", x: 340, y: 176, vx: -28, w: 12, h: 20, hp: 1, shootTimer: 1.4 },
-    { id: 11, kind: "SOLDIER", x: 470, y: 104, vx: -24, w: 12, h: 20, hp: 1, shootTimer: 1.8 },
-    { id: 12, kind: "SOLDIER", x: 640, y: 168, vx: -30, w: 12, h: 20, hp: 1, shootTimer: 1.2 },
-    { id: 13, kind: "SOLDIER", x: 820, y: 156, vx: -28, w: 12, h: 20, hp: 1, shootTimer: 1.6 },
-    { id: 14, kind: "SOLDIER", x: 1140, y: 176, vx: -32, w: 12, h: 20, hp: 1, shootTimer: 1.3 },
+    // Jungle foot soldiers & pop-up threats
+    { id: 10, kind: "SOLDIER", x: 240, y: 176, vx: -26, w: 12, h: 20, hp: 1, shootTimer: 1.5 },
+    { id: 11, kind: "SOLDIER", x: 790, y: 136, vx: -24, w: 12, h: 20, hp: 1, shootTimer: 1.6 },
+    { id: 12, kind: "SOLDIER", x: 1090, y: 94, vx: -26, w: 12, h: 20, hp: 1, shootTimer: 1.4 },
+    { id: 13, kind: "TURRET", x: 860, y: 180, w: 16, h: 16, hp: 4, shootTimer: 1.9, flash: 0, role: "CLIFF_CANNON" },
+    { id: 14, kind: "TURRET", x: 1165, y: 180, w: 16, h: 16, hp: 4, shootTimer: 2.0, flash: 0, role: "POPUP_THREAT" },
 
-    // Defense Wall turrets & central core
-    { id: 20, kind: "TURRET", x: 1420, y: 152, w: 16, h: 16, hp: 3, shootTimer: 2.0, flash: 0 },
-    { id: 21, kind: "TURRET", x: 1420, y: 106, w: 16, h: 16, hp: 3, shootTimer: 2.0, flash: 0 },
-    { id: 22, kind: "CORE", x: 1470, y: 132, w: 28, h: 28, hp: 16, shootTimer: 2.5, flash: 0 }
+    // Defense Wall landmarks: Rotating Guns, Ledders, 2 Destroi cannons, central CORE
+    { id: 20, kind: "TURRET", x: 1396, y: 180, w: 16, h: 16, hp: 5, shootTimer: 1.8, flash: 0, role: "ROTATING_GUN" },
+    { id: 21, kind: "TURRET", x: 1412, y: 86, w: 16, h: 16, hp: 5, shootTimer: 2.1, flash: 0, role: "LEDGER_GUARD" },
+    { id: 22, kind: "TURRET", x: 1466, y: 86, w: 16, h: 16, hp: 5, shootTimer: 2.2, flash: 0, role: "LEDGER_GUARD" },
+    { id: 23, kind: "TURRET", x: 1422, y: 126, w: 16, h: 16, hp: 6, shootTimer: 1.9, flash: 0, role: "DESTROI_CANNON" },
+    { id: 24, kind: "TURRET", x: 1422, y: 162, w: 16, h: 16, hp: 6, shootTimer: 2.0, flash: 0, role: "DESTROI_CANNON" },
+    { id: 25, kind: "CORE", x: 1476, y: 164, w: 28, h: 28, hp: 20, shootTimer: 2.3, flash: 0, role: "DEFENSE_CORE" }
   ];
 
   return {
+    name: "JUNGLE",
+    scrollMode: "HORIZONTAL",
     width,
+    height,
     waterY,
     camX,
+    camY,
+    spawn: spawns[0],
+    spawns,
     bossLocked: false,
     bossDefeated: false,
+    bridges,
     platforms,
     enemies
   };
 }
 
+export function stepLevel1Bridges(level, dt, players = [], audio = null) {
+  if (!level?.bridges?.length || !level.platforms?.length) return;
+
+  const activePlayers = players.filter((p) => p && !p.dead && p.lives > 0);
+  for (const bridge of level.bridges) {
+    const spanEnd = bridge.x + bridge.segW * bridge.segCount;
+    if (!bridge.triggered) {
+      const entered = activePlayers.some(
+        (p) => p.x + p.w >= bridge.x + 12 && p.x <= spanEnd && p.y + p.h >= bridge.y - 24
+      );
+      if (entered) bridge.triggered = true;
+    }
+    if (!bridge.triggered) continue;
+
+    bridge.elapsed += dt;
+    for (const seg of bridge.segments) {
+      if (seg.blastTimer > 0) seg.blastTimer = Math.max(0, seg.blastTimer - dt);
+      const triggerAt = seg.index * bridge.stepDelay;
+      if (!seg.collapsed && bridge.elapsed >= triggerAt) {
+        seg.collapsed = true;
+        seg.blastTimer = 0.35;
+        audio?.explosion?.();
+        const platIdx = level.platforms.findIndex(
+          (pl) => pl.kind === "bridge" && pl.bridgeId === bridge.id && pl.segIndex === seg.index
+        );
+        if (platIdx !== -1) level.platforms.splice(platIdx, 1);
+      }
+    }
+  }
+}
+
 export function drawLevel1(ctx, level, time) {
+  const camX = level.camX ?? 0;
+
   // Deep dark backdrop
   ctx.fillStyle = "#05070a";
   ctx.fillRect(0, 0, 256, 240);
 
-  // Ribbed dark tree trunks & top fern canopy along upper jungle
+  // Ribbed dark tree trunks along upper jungle
   const trunkSpan = 16;
-  const trunkStart = Math.floor((level.camX * 0.5) / trunkSpan) * trunkSpan;
-  const trunkOffset = Math.round(level.camX * 0.5) - trunkStart;
+  const trunkStart = Math.floor((camX * 0.5) / trunkSpan) * trunkSpan;
+  const trunkOffset = Math.round(camX * 0.5) - trunkStart;
 
   for (let sx = -trunkOffset - trunkSpan; sx < 264; sx += trunkSpan) {
     ctx.fillStyle = "#0b130e";
@@ -72,8 +172,8 @@ export function drawLevel1(ctx, level, time) {
 
   // Hanging top palm/fern fronds
   const frondSpan = 16;
-  const frondStart = Math.floor((level.camX * 0.65) / frondSpan) * frondSpan;
-  const frondOffset = Math.round(level.camX * 0.65) - frondStart;
+  const frondStart = Math.floor((camX * 0.65) / frondSpan) * frondSpan;
+  const frondOffset = Math.round(camX * 0.65) - frondStart;
 
   for (let sx = -frondOffset - frondSpan; sx < 268; sx += frondSpan) {
     ctx.fillStyle = "#15803d";
@@ -88,12 +188,21 @@ export function drawLevel1(ctx, level, time) {
     ctx.fillRect(sx + 12, 16, 2, 8);
   }
 
-  // Platforms (grass top cap + mossy olive boulder cliff face)
+  // Platforms & timber-and-steel bridges
   for (const p of level.platforms) {
-    const sx = Math.round(p.x - level.camX);
+    const sx = Math.round(p.x - camX);
     if (sx + p.w < 0 || sx > 256) continue;
 
-    // Grass cap & hanging grass blades
+    if (p.kind === "bridge") {
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(sx, p.y, p.w, p.h);
+      ctx.fillStyle = "#d97706";
+      ctx.fillRect(sx, p.y, p.w, 3);
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(sx + 2, p.y + p.h - 3, Math.max(0, p.w - 4), 3);
+      continue;
+    }
+
     ctx.fillStyle = "#22c55e";
     ctx.fillRect(sx, p.y, p.w, 4);
     ctx.fillStyle = "#84cc16";
@@ -104,7 +213,6 @@ export function drawLevel1(ctx, level, time) {
       ctx.fillRect(sx + gx, p.y + 4, 2, 3 + ((gx + Math.round(p.x)) % 3));
     }
 
-    // Rock cliff body below grass
     const bodyY = p.y + 5;
     const bodyH = Math.max(0, p.h - 5);
     if (bodyH > 0) {
@@ -138,8 +246,7 @@ export function drawLevel1(ctx, level, time) {
       }
     }
 
-    // Small jungle bushes along upper ridge
-    if (p.kind === "ledge" && p.y <= 150) {
+    if (p.kind === "ledge" && p.y <= 156) {
       for (let bx = 8; bx < p.w - 10; bx += 18) {
         ctx.fillStyle = "#166534";
         ctx.fillRect(sx + bx, p.y - 4, 10, 4);
@@ -149,24 +256,40 @@ export function drawLevel1(ctx, level, time) {
     }
   }
 
-  // Defense Wall structure near the end of Stage 1
-  const wallX = Math.round(1415 - level.camX);
-  if (wallX < 256 && wallX + 100 > 0) {
+  // Sequential bridge blast puffs (non-lethal visual feedback)
+  for (const bridge of level.bridges || []) {
+    for (const seg of bridge.segments) {
+      if (seg.blastTimer <= 0) continue;
+      const bx = Math.round(bridge.x + seg.index * bridge.segW - camX);
+      if (bx + bridge.segW < 0 || bx > 256) continue;
+      const pulse = Math.round(seg.blastTimer * 28);
+      ctx.fillStyle = pulse % 2 === 0 ? "#f97316" : "#fde047";
+      ctx.fillRect(bx + 2, bridge.y - 8, bridge.segW - 4, 14);
+    }
+  }
+
+  // Defense Wall armored bunker facade
+  const wallX = Math.round(1408 - camX);
+  if (wallX < 256 && wallX + 116 > 0) {
     ctx.fillStyle = "#94a3b8";
-    ctx.fillRect(wallX, 72, 92, 124);
+    ctx.fillRect(wallX, 74, 106, 122);
     ctx.strokeStyle = "#0f172a";
     ctx.lineWidth = 1;
-    ctx.strokeRect(wallX + 0.5, 72.5, 91, 123);
+    ctx.strokeRect(wallX + 0.5, 74.5, 105, 121);
 
     ctx.fillStyle = "#1e293b";
-    ctx.fillRect(wallX + 6, 78, 80, 112);
+    ctx.fillRect(wallX + 6, 80, 94, 110);
 
-    // Corner rivets on wall frame
+    // Upper Ledder ledge trim
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(wallX + 2, 104, 102, 4);
+
+    // Corner rivets
     ctx.fillStyle = "#e2e8f0";
-    ctx.fillRect(wallX + 2, 74, 2, 2);
-    ctx.fillRect(wallX + 88, 74, 2, 2);
+    ctx.fillRect(wallX + 2, 76, 2, 2);
+    ctx.fillRect(wallX + 102, 76, 2, 2);
     ctx.fillRect(wallX + 2, 192, 2, 2);
-    ctx.fillRect(wallX + 88, 192, 2, 2);
+    ctx.fillRect(wallX + 102, 192, 2, 2);
   }
 
   // Animated water hazard with white foam ripples
@@ -182,5 +305,4 @@ export function drawLevel1(ctx, level, time) {
     ctx.fillRect(fx, wy + 2, 6, 1);
     ctx.fillRect(fx + 3, wy + 6, 5, 1);
   }
-    }
-        
+}
