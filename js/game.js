@@ -68,9 +68,10 @@ function initTVMode() {
     level = buildStage(stageNum);
     bullets = [];
     const baseLives = konamiBonus ? 30 : 3;
-    const s1 = getStageSpawn(stageNum, 1);
-    const s2 = getStageSpawn(stageNum, 2);
-    const grounded = stageNum === 2;
+    const isVertical = level.scrollMode === "VERTICAL";
+    const s1 = level.spawns?.[0] || getStageSpawn(stageNum, 1);
+    const s2 = level.spawns?.[1] || getStageSpawn(stageNum, 2);
+    const grounded = isVertical;
     resetSinglePlayer(p1, s1.x, s1.y, preserveProgress ? Math.max(p1.lives, 1) : baseLives, grounded);
     resetSinglePlayer(p2, s2.x, s2.y, playerCountMode === 2 ? (preserveProgress ? Math.max(p2.lives, 1) : baseLives) : 0, grounded);
 
@@ -80,9 +81,14 @@ function initTVMode() {
       }
       if (e.kind === "CORE" && !e.maxHp) e.maxHp = e.hp;
     }
-    if (level.scrollMode === "VERTICAL") {
+    if (isVertical) {
       level.camY = Math.max(0, (level.height || 1200) - 240);
+    } else {
+      level.camX = 0;
+      level.camY = 0;
     }
+    level.bossLocked = false;
+    level.bossDefeated = false;
   }
 
   function returnToMainMenu() {
@@ -120,8 +126,10 @@ function initTVMode() {
       p.y = Math.min(waterGuard, (level.camY || 0) + 160);
       p.invulnTimer = 3.0;
     } else {
-      p.x = Math.max(24, level.camX + 28 + (p.slot === 2 ? 14 : 0));
-      p.y = 40;
+      const maxCamX = Math.max(0, (level.width || 256) - 256);
+      const camX = Math.min(maxCamX, level.camX || 0);
+      p.x = Math.max(24, camX + 28 + (p.slot === 2 ? 14 : 0));
+      p.y = 140;
       p.invulnTimer = 2.5;
     }
     Object.assign(p, { vx: 0, vy: 0, prone: false, inAir: true, weapon: "RIFLE", rapid: false, dead: false, deathTimer: 0 });
@@ -210,6 +218,7 @@ function initTVMode() {
         stepPlayerPhysics(pl, inp, dt, level, audio);
         if (!isVertical && pl.x < level.camX + 4) { pl.x = level.camX + 4; if (pl.vx < 0) pl.vx = 0; }
         if (isVertical) { pl.x = Math.max(16, Math.min(240 - pl.w, pl.x)); if (pl.y > camY + 244) killPlayer(pl, audio); }
+        else if (pl.y > (level.waterY || 236) + 8) { killPlayer(pl, audio); }
         const shouldFire = (pl.weapon === "MACHINE" || pl.rapid) ? inp.b : (inp.b && !prevB);
         if (shouldFire && pl.fireCooldown <= 0) firePlayerWeapon(pl, bullets, audio);
         pl.prevA = inp.a;
@@ -220,10 +229,12 @@ function initTVMode() {
           level.camY = Math.max(0, Math.min(camY, Math.min(...alive.map((pl) => pl.y)) - 120));
           if (level.camY <= 120) level.bossLocked = true;
         } else {
-          level.camX = Math.min(Math.max(0, level.width - 256), Math.max(level.camX, Math.max(...alive.map((pl) => pl.x)) - 96));
-          if (level.width > 256 && level.camX >= level.width - 256) level.bossLocked = true;
+          const maxCamX = Math.max(0, level.width - 256);
+          level.camX = Math.min(maxCamX, Math.max(level.camX, Math.max(...alive.map((pl) => pl.x)) - 96));
+          if (level.width > 256 && level.camX >= maxCamX) level.bossLocked = true;
         }
       }
+      const hasGuardsAlive = level.enemies.some((en) => en.role === "BOSS_GUARD" && en.hp > 0);
       const curCamY = level.camY || 0;
       for (let i = level.enemies.length - 1; i >= 0; i--) {
         const e = level.enemies[i];
@@ -246,6 +257,14 @@ function initTVMode() {
           const hitSoldierPlayer = alive.find((pl) => rectsOverlap(pl, e));
           if (hitSoldierPlayer) killPlayer(hitSoldierPlayer, audio);
         } else if ((e.kind === "TURRET" || e.kind === "CORE") && (isVertical ? e.y > curCamY - 20 && e.y < curCamY + 250 : e.x < level.camX + 260)) {
+          if (e.kind === "CORE" && !hasGuardsAlive) {
+            e.phase = 2;
+            if (typeof e.vy === "number" && typeof e.minY === "number" && typeof e.maxY === "number") {
+              e.y += e.vy * dt;
+              if (e.y <= e.minY) { e.y = e.minY; e.vy = Math.abs(e.vy); }
+              if (e.y >= e.maxY) { e.y = e.maxY; e.vy = -Math.abs(e.vy); }
+            }
+          }
           if ((e.shootTimer -= dt) <= 0) {
             e.shootTimer = e.kind === "CORE" ? 2.1 : 2.0;
             const t = nearestAlivePlayer(e.x, e.y);
@@ -263,7 +282,9 @@ function initTVMode() {
           for (let j = level.enemies.length - 1; j >= 0; j--) {
             const e = level.enemies[j];
             if (e.kind === "POWERUP" || !rectsOverlap(b, e)) continue;
-            e.hp -= b.dmg; e.flash = 0.08; hit = true;
+            hit = true;
+            if (e.kind === "CORE" && hasGuardsAlive) { audio.hit(); break; }
+            e.hp -= b.dmg; e.flash = 0.08;
             if (e.hp <= 0) {
               audio.explosion();
               if (e.kind === "CAPSULE") level.enemies.push({ kind: "POWERUP", weaponCode: e.weaponCode, x: e.x, y: e.y, vy: -55, w: 12, h: 12, hp: 1 });
