@@ -21,11 +21,13 @@ function initTVMode() {
   const playersBadgeEl = document.getElementById("players-badge");
   const mode1pBtn = document.getElementById("mode-1p");
   const mode2pBtn = document.getElementById("mode-2p");
+  const skipStageBtn = document.getElementById("skip-stage-btn");
   const exitMenuBtn = document.getElementById("exit-menu-btn");
   const audio = new RetroAudio();
   const kb = new KeyboardInput();
 
   let playerCountMode = 1;
+  let startStageIndex = 1;
   let padInputs = { 1: createEmptyInput(), 2: createEmptyInput() };
   let connectedSlots = { 1: false, 2: false };
   let gameState = "TITLE";
@@ -41,6 +43,7 @@ function initTVMode() {
   function syncModeUI() {
     mode1pBtn?.classList.toggle("active", playerCountMode === 1);
     mode2pBtn?.classList.toggle("active", playerCountMode === 2);
+    if (skipStageBtn) skipStageBtn.textContent = `START: STG ${startStageIndex}`;
     exitMenuBtn?.classList.toggle("disabled", gameState === "TITLE");
     if (playersBadgeEl) {
       const p1S = connectedSlots[1] ? "READY" : (playerCountMode === 1 ? "P1/KB" : "WAIT");
@@ -52,6 +55,12 @@ function initTVMode() {
   function setPlayerCount(count) {
     const next = count === 2 ? 2 : 1;
     if (playerCountMode !== next) { playerCountMode = next; syncModeUI(); }
+  }
+
+  function cycleStartStage(delta = 1) {
+    const total = Math.max(1, TOTAL_STAGES || 2);
+    startStageIndex = (((startStageIndex - 1 + delta) % total) + total) % total + 1;
+    syncModeUI();
   }
 
   function resetSinglePlayer(p, sx, sy, lives, grounded) {
@@ -92,13 +101,14 @@ function initTVMode() {
   }
 
   function returnToMainMenu() {
-    audio.stopBgm(); bullets = []; stageIndex = 1; level = buildStage(1);
+    audio.stopBgm(); bullets = []; stageIndex = startStageIndex; level = buildStage(startStageIndex);
     konamiIndex = 0; prevP1Buttons = {}; prevP2Buttons = {}; gameState = "TITLE"; syncModeUI();
   }
 
-  function startNewCampaign() {
+  function startNewCampaign(initialStage = startStageIndex) {
+    const safeStage = Math.max(1, Math.min(TOTAL_STAGES || 2, initialStage));
     p1.weapon = "RIFLE"; p1.rapid = false; p2.weapon = "RIFLE"; p2.rapid = false;
-    configureStage(1, false); prevP1Buttons = {}; prevP2Buttons = {};
+    configureStage(safeStage, false); prevP1Buttons = {}; prevP2Buttons = {};
     gameState = "STAGE_INTRO"; introTimer = 1.8; syncModeUI(); audio.unlock(); audio.startBgm();
   }
 
@@ -164,6 +174,7 @@ function initTVMode() {
 
   mode1pBtn?.addEventListener("click", () => setPlayerCount(1));
   mode2pBtn?.addEventListener("click", () => setPlayerCount(2));
+  skipStageBtn?.addEventListener("click", () => cycleStartStage(1));
   exitMenuBtn?.addEventListener("click", returnToMainMenu);
   canvas.addEventListener("click", (ev) => {
     if (gameState !== "TITLE") return;
@@ -171,7 +182,8 @@ function initTVMode() {
     if (!r.width || !r.height) return;
     const vx = ((ev.clientX - r.left) / r.width) * 256;
     const vy = ((ev.clientY - r.top) / r.height) * 240;
-    if (vy >= 152 && vy <= 170) setPlayerCount(vx < 128 ? 1 : 2);
+    if (vy >= 146 && vy <= 164) setPlayerCount(vx < 128 ? 1 : 2);
+    else if (vy >= 166 && vy <= 184) cycleStartStage(vx < 128 ? -1 : 1);
   });
 
   const host = new TVPeerHost(
@@ -203,11 +215,11 @@ function initTVMode() {
       checkKonami(inp1);
       if (playerCountMode === 2) checkKonami(inp2);
       if (selectPressed) setPlayerCount(playerCountMode === 1 ? 2 : 1);
-      if (startPressed) startNewCampaign();
+      if (startPressed) startNewCampaign(startStageIndex);
     } else if (gameState === "STAGE_INTRO") {
       if ((introTimer -= dt) <= 0 || startPressed) { gameState = "PLAYING"; syncModeUI(); }
     } else if (gameState === "GAMEOVER" || gameState === "VICTORY") {
-      if (startPressed) startNewCampaign();
+      if (startPressed) startNewCampaign(startStageIndex);
     } else if (gameState === "PLAYING") {
       const active = getActivePlayers(), isVertical = level.scrollMode === "VERTICAL", camY = level.camY || 0;
       for (const pl of active) {
@@ -315,16 +327,17 @@ function initTVMode() {
     drawStage(ctx, stageIndex, level, elapsed);
     if (lastError) { ctx.fillStyle = "rgba(0,0,0,0.85)"; ctx.fillRect(8, 8, 240, 28); ctx.fillStyle = "#f87171"; ctx.font = "8px monospace"; ctx.fillText(lastError.slice(0, 38), 12, 20); }
     if (gameState === "TITLE") {
-      ctx.fillStyle = "rgba(0,0,0,0.75)"; ctx.fillRect(16, 36, 224, 174);
+      ctx.fillStyle = "rgba(0,0,0,0.75)"; ctx.fillRect(16, 32, 224, 184);
       ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "top";
-      ctx.fillStyle = "#ef4444"; ctx.font = "bold 24px monospace"; ctx.fillText("CONTRA", 128, 48);
-      ctx.fillStyle = "#fde047"; ctx.font = "bold 11px monospace"; ctx.fillText("A JOLEVER", 128, 80);
-      ctx.fillStyle = "#e2e8f0"; ctx.font = "9px monospace"; ctx.fillText("KONAMI CODE: U U D D L R L R B A", 128, 108);
-      ctx.fillStyle = konamiBonus ? "#4ade80" : "#94a3b8"; ctx.fillText(konamiBonus ? "30 LIVES UNLOCKED!" : "STANDARD: 3 LIVES", 128, 126);
+      ctx.fillStyle = "#ef4444"; ctx.font = "bold 24px monospace"; ctx.fillText("CONTRA", 128, 42);
+      ctx.fillStyle = "#fde047"; ctx.font = "bold 11px monospace"; ctx.fillText("A JOLEVER", 128, 72);
+      ctx.fillStyle = "#e2e8f0"; ctx.font = "9px monospace"; ctx.fillText("KONAMI CODE: U U D D L R L R B A", 128, 98);
+      ctx.fillStyle = konamiBonus ? "#4ade80" : "#94a3b8"; ctx.fillText(konamiBonus ? "30 LIVES UNLOCKED!" : "STANDARD: 3 LIVES", 128, 116);
       ctx.font = "bold 10px monospace";
-      ctx.fillStyle = playerCountMode === 1 ? "#fde047" : "#94a3b8"; ctx.fillText(`${playerCountMode === 1 ? "> " : "  "}1 PLAYER`, 78, 154);
-      ctx.fillStyle = playerCountMode === 2 ? "#fde047" : "#94a3b8"; ctx.fillText(`${playerCountMode === 2 ? "> " : "  "}2 PLAYERS`, 176, 154);
-      ctx.fillStyle = "#ffffff"; ctx.font = "bold 10px monospace"; ctx.fillText("PRESS START TO PLAY", 128, 184); ctx.restore(); return;
+      ctx.fillStyle = playerCountMode === 1 ? "#fde047" : "#94a3b8"; ctx.fillText(`${playerCountMode === 1 ? "> " : "  "}1 PLAYER`, 78, 148);
+      ctx.fillStyle = playerCountMode === 2 ? "#fde047" : "#94a3b8"; ctx.fillText(`${playerCountMode === 2 ? "> " : "  "}2 PLAYERS`, 176, 148);
+      ctx.fillStyle = "#38bdf8"; ctx.fillText(`< STAGE ${startStageIndex} >`, 128, 168);
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 10px monospace"; ctx.fillText("PRESS START TO PLAY", 128, 192); ctx.restore(); return;
     }
     if (gameState === "STAGE_INTRO") {
       ctx.fillStyle = "#05070a"; ctx.fillRect(0, 0, 256, 240);
